@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Calendar,
-  Clock,
   Edit,
   Eye,
   EyeOff,
@@ -18,7 +17,6 @@ import {
 import AdminLayout from "../components/AdminLayout";
 import {
   addRewardActivityNote,
-  createRewardPinSchedule,
   deleteAdminReward,
   getAdminRewardDetail,
   setAdminRewardPinned,
@@ -29,7 +27,6 @@ import {
   type AdminRewardPayload,
   type RewardActivityLog,
   type RewardDetailResponse,
-  type RewardPinSchedule,
   type RewardRedemptionLog,
 } from "../services/adminRewardsApi";
 import { useAppPreferences } from "../context/AppPreferencesContext";
@@ -66,6 +63,70 @@ function getImageSrc(imageUrl?: string | null) {
   }
 
   return `/${imageUrl}`;
+}
+
+function splitRewardImageUrls(raw?: string | null) {
+  if (!raw) return [];
+
+  return raw
+    .split(/[\n,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map(getImageSrc);
+}
+
+function appendRewardImageUrl(existing: string, imageUrl: string) {
+  const current = splitRewardImageUrls(existing);
+  const nextImage = getImageSrc(imageUrl);
+
+  if (!nextImage || current.includes(nextImage)) {
+    return current.join(", ");
+  }
+
+  return [...current, nextImage].join(", ");
+}
+
+function isYurokaBundle(reward: AdminReward) {
+  const text = `${reward.name} ${reward.related_product || ""}`.toLowerCase();
+
+  return (
+    text.includes("yuroka bundle") ||
+    (
+      text.includes("yuroka") &&
+      text.includes("16-16-16") &&
+      text.includes("17-7-17") &&
+      text.includes("19-6-19") &&
+      text.includes("21-0-21")
+    )
+  );
+}
+
+function getRewardImages(reward: AdminReward) {
+  const uploadedImages = splitRewardImageUrls(reward.image_url);
+
+  if (uploadedImages.length > 1) {
+    return uploadedImages;
+  }
+
+  if (isYurokaBundle(reward)) {
+    return [
+      "/product-images/yuroka-16-16-16.png",
+      "/product-images/yuroka-17-7-17.png",
+      "/product-images/yuroka-19-6-19.png",
+      "/product-images/yuroka-21-0-21.png",
+    ];
+  }
+
+  return uploadedImages;
+}
+
+function shouldShowStatusBadge(reward: AdminReward) {
+  const status = (reward.status || "").toLowerCase();
+
+  if (!status || status === "active") return false;
+  if (status === "hidden" && !reward.is_visible) return false;
+
+  return true;
 }
 
 function formatDate(value?: string | null) {
@@ -135,11 +196,10 @@ export default function RewardDetail() {
   const [deleteCandidate, setDeleteCandidate] = useState<AdminReward | null>(
     null
   );
+  const [selectedRedemption, setSelectedRedemption] =
+  useState<RewardRedemptionLog | null>(null);
 
   const [noteText, setNoteText] = useState("");
-  const [scheduleAction, setScheduleAction] = useState<"pin" | "unpin">("pin");
-  const [scheduledAt, setScheduledAt] = useState("");
-  const [scheduleNotes, setScheduleNotes] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -186,13 +246,21 @@ export default function RewardDetail() {
     });
   }
 
-  async function handleUploadImage(file: File) {
+  async function handleUploadImages(files: File[]) {
+    if (!form || files.length === 0) return;
+  
     setUploadingImage(true);
     setError("");
-
+  
     try {
-      const uploaded = await uploadRewardImage(file);
-      updateForm("image_url", uploaded.image_url);
+      let nextImageUrl = form.image_url || "";
+  
+      for (const file of files) {
+        const uploaded = await uploadRewardImage(file);
+        nextImageUrl = appendRewardImageUrl(nextImageUrl, uploaded.image_url);
+      }
+  
+      updateForm("image_url", nextImageUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to upload image.");
     } finally {
@@ -290,37 +358,6 @@ export default function RewardDetail() {
     }
   }
 
-  async function handleCreateSchedule(event: FormEvent) {
-    event.preventDefault();
-
-    if (!reward) return;
-
-    setSaving(true);
-    setError("");
-    setSuccessMessage("");
-
-    try {
-      if (!scheduledAt) {
-        throw new Error("Scheduled time is required.");
-      }
-
-      await createRewardPinSchedule(reward.reward_id, {
-        action: scheduleAction,
-        scheduled_at: new Date(scheduledAt).toISOString(),
-        notes: scheduleNotes,
-      });
-
-      setScheduledAt("");
-      setScheduleNotes("");
-      setSuccessMessage("Pin schedule created.");
-      await loadReward();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create schedule.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function confirmDeleteReward() {
     if (!deleteCandidate) return;
 
@@ -372,7 +409,6 @@ export default function RewardDetail() {
     );
   }
 
-  const imageSrc = getImageSrc(reward.image_url);
 
   return (
     <AdminLayout>
@@ -388,15 +424,11 @@ export default function RewardDetail() {
         {successMessage && <div style={successBoxStyle}>{successMessage}</div>}
 
         <div style={heroGridStyle}>
-          <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-            <div style={imagePanelStyle}>
-              {imageSrc ? (
-                <img src={imageSrc} alt={reward.name} style={rewardImageStyle} />
-              ) : (
-                <div style={imageFallbackStyle}>Reward</div>
-              )}
-            </div>
+        <div className="card" style={thumbnailCardStyle}>
+          <div style={imagePanelStyle}>
+            <RewardThumbnailCarousel reward={reward} />
           </div>
+        </div>
 
           <div className="card">
             <div style={detailHeaderRowStyle}>
@@ -419,7 +451,10 @@ export default function RewardDetail() {
                   ) : (
                     <Badge label={fallbackT(t, "hidden", "Hidden")} type="gray" />
                   )}
-                  <Badge label={reward.status} type="gray" />
+
+                  {shouldShowStatusBadge(reward) && (
+                    <Badge label={reward.status} type="gray" />
+                  )}
                 </div>
               </div>
 
@@ -446,15 +481,23 @@ export default function RewardDetail() {
               />
             </div>
 
-            <div style={{ display: "flex", gap: 12, marginTop: 22 }}>
-              <button className="secondary-btn" onClick={handleTogglePin}>
+            <div style={detailActionRowStyle}>
+            <button
+                className="secondary-btn"
+                onClick={handleTogglePin}
+                style={detailActionButtonStyle}
+              >
                 {reward.is_pinned ? <PinOff size={17} /> : <Pin size={17} />}
                 {reward.is_pinned
                   ? fallbackT(t, "unpin", "Unpin")
                   : fallbackT(t, "pin", "Pin")}
               </button>
 
-              <button className="secondary-btn" onClick={handleToggleVisible}>
+              <button
+                className="secondary-btn"
+                onClick={handleToggleVisible}
+                style={detailActionButtonStyle}
+              >
                 {reward.is_visible ? <EyeOff size={17} /> : <Eye size={17} />}
                 {reward.is_visible
                   ? fallbackT(t, "hide", "Hide")
@@ -464,7 +507,7 @@ export default function RewardDetail() {
               <button
                 className="secondary-btn"
                 onClick={() => setDeleteCandidate(reward)}
-                style={{ color: "var(--danger-text)" }}
+                style={{ ...detailActionButtonStyle, color: "var(--danger-text)" }}
               >
                 <Trash2 size={17} />
                 {fallbackT(t, "remove", "Remove")}
@@ -492,67 +535,33 @@ export default function RewardDetail() {
           />
         </div>
 
-        <div style={twoColumnGridStyle}>
-          <section className="card">
-            <h2>{fallbackT(t, "rewardActivityLog", "Reward Activity Log")}</h2>
-
-            {data.activityLog.length === 0 ? (
-              <p style={{ color: "var(--text-muted)" }}>No activity yet.</p>
-            ) : (
-              data.activityLog.map((item) => (
-                <ActivityLogItem key={item.log_id} item={item} />
-              ))
+        <section className="card" style={{ marginTop: 24 }}>
+          <h2>
+            {fallbackT(
+              t,
+              "rewardAdminActivityLog",
+              "Reward Admin Activity Log"
             )}
-          </section>
+          </h2>
 
-          <section className="card">
-            <h2>{fallbackT(t, "schedulePinning", "Schedule Pinning")}</h2>
-
-            <form onSubmit={handleCreateSchedule} style={{ display: "grid", gap: 14 }}>
-              <select
-                value={scheduleAction}
-                onChange={(event) =>
-                  setScheduleAction(event.target.value as "pin" | "unpin")
-                }
-                style={inputStyle}
-              >
-                <option value="pin">{fallbackT(t, "schedulePin", "Schedule Pin")}</option>
-                <option value="unpin">
-                  {fallbackT(t, "scheduleUnpin", "Schedule Unpin")}
-                </option>
-              </select>
-
-              <input
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(event) => setScheduledAt(event.target.value)}
-                style={inputStyle}
-              />
-
-              <textarea
-                value={scheduleNotes}
-                placeholder="Optional schedule notes..."
-                onChange={(event) => setScheduleNotes(event.target.value)}
-                style={{ ...inputStyle, minHeight: 80, resize: "vertical" }}
-              />
-
-              <button className="primary-btn" type="submit" disabled={saving}>
-                {fallbackT(t, "schedulePinning", "Schedule Pinning")}
-              </button>
-            </form>
-
-            <h3 style={{ marginTop: 24 }}>Scheduled Actions</h3>
-            {data.pinSchedules.length === 0 ? (
-              <p style={{ color: "var(--text-muted)" }}>
-                No pin schedules created.
-              </p>
-            ) : (
-              data.pinSchedules.map((schedule) => (
-                <ScheduleItem key={schedule.schedule_id} schedule={schedule} />
-              ))
+          <p style={{ color: "var(--text-muted)", marginTop: -4 }}>
+            {fallbackT(
+              t,
+              "rewardAdminActivitySubtitle",
+              "Tracks admin edits, pin changes, visibility changes, and internal notes for this reward."
             )}
-          </section>
-        </div>
+          </p>
+
+          {data.activityLog.length === 0 ? (
+            <p style={{ color: "var(--text-muted)" }}>
+              {fallbackT(t, "noAdminActivityYet", "No admin activity yet.")}
+            </p>
+          ) : (
+            data.activityLog.map((item) => (
+              <ActivityLogItem key={item.log_id} item={item} />
+            ))
+          )}
+        </section>
 
         <section className="card" style={{ marginTop: 24 }}>
           <h2>{fallbackT(t, "recentRewardRedemptions", "Recent Reward Redemptions")}</h2>
@@ -578,9 +587,10 @@ export default function RewardDetail() {
                 <tbody>
                   {data.recentRedemptions.map((redemption) => (
                     <RedemptionRow
-                      key={redemption.redemption_id}
-                      redemption={redemption}
-                    />
+                    key={redemption.redemption_id}
+                    redemption={redemption}
+                    onClick={() => setSelectedRedemption(redemption)}
+                  />
                   ))}
                 </tbody>
               </table>
@@ -639,7 +649,7 @@ export default function RewardDetail() {
             uploadingImage={uploadingImage}
             t={t}
             onUpdate={updateForm}
-            onUploadImage={handleUploadImage}
+            onUploadImages={handleUploadImages}
             onClose={() => setIsEditing(false)}
             onSave={handleSaveReward}
           />
@@ -654,8 +664,57 @@ export default function RewardDetail() {
             onConfirm={confirmDeleteReward}
           />
         )}
+        {selectedRedemption && (
+          <RedemptionDetailDrawer
+            redemption={selectedRedemption}
+            t={t}
+            onClose={() => setSelectedRedemption(null)}
+          />
+        )}
       </div>
     </AdminLayout>
+  );
+}
+function RewardThumbnailCarousel({ reward }: { reward: AdminReward }) {
+  const images = getRewardImages(reward);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (images.length <= 1) return;
+
+    const timer = window.setInterval(() => {
+      setActiveIndex((current) => (current + 1) % images.length);
+    }, 2300);
+
+    return () => window.clearInterval(timer);
+  }, [images.length, reward.reward_id]);
+
+  if (images.length === 0) {
+    return <div style={imageFallbackStyle}>Reward</div>;
+  }
+
+  return (
+    <>
+      <img
+        src={images[activeIndex]}
+        alt={reward.name}
+        style={rewardImageStyle}
+      />
+
+      {images.length > 1 && (
+        <div style={carouselDotsStyle}>
+          {images.map((image, index) => (
+            <span
+              key={image}
+              style={{
+                ...carouselDotStyle,
+                opacity: index === activeIndex ? 1 : 0.35,
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -665,7 +724,7 @@ function RewardEditDrawer({
   uploadingImage,
   t,
   onUpdate,
-  onUploadImage,
+  onUploadImages,
   onClose,
   onSave,
 }: {
@@ -677,11 +736,10 @@ function RewardEditDrawer({
     key: K,
     value: RewardFormState[K]
   ) => void;
-  onUploadImage: (file: File) => Promise<void>;
+  onUploadImages: (files: File[]) => Promise<void>;
   onClose: () => void;
   onSave: () => void;
 }) {
-  const previewSrc = getImageSrc(form.image_url);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -706,26 +764,28 @@ function RewardEditDrawer({
 
         <div style={drawerBodyStyle}>
           <label style={previewBoxStyle}>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/jpg,image/webp"
-              style={{ display: "none" }}
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                await onUploadImage(file);
-                event.target.value = "";
-              }}
-            />
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/jpg,image/webp"
+            multiple
+            style={{ display: "none" }}
+            onChange={async (event) => {
+              const files = Array.from(event.target.files || []);
+              if (files.length === 0) return;
 
-            {previewSrc ? (
-              <img src={previewSrc} alt="Reward preview" style={previewImageStyle} />
+              await onUploadImages(files);
+              event.target.value = "";
+            }}
+          />
+
+            {splitRewardImageUrls(form.image_url).length > 0 ? (
+              <RewardFormImagePreview imageRaw={form.image_url} t={t} />
             ) : (
               <span style={uploadPromptStyle}>
                 <Upload size={18} />
                 {uploadingImage
-                  ? "Uploading image..."
-                  : fallbackT(t, "uploadRewardImage", "Upload Reward Image")}
+                  ? fallbackT(t, "uploadingImages", "Uploading images...")
+                  : fallbackT(t, "uploadRewardImages", "Upload Reward Images")}
               </span>
             )}
           </label>
@@ -902,36 +962,66 @@ function ActivityLogItem({ item }: { item: RewardActivityLog }) {
   );
 }
 
-function ScheduleItem({ schedule }: { schedule: RewardPinSchedule }) {
-  return (
-    <div style={scheduleItemStyle}>
-      <div>
-        <strong>{schedule.action === "pin" ? "Pin reward" : "Unpin reward"}</strong>
-        <p style={{ margin: "4px 0", color: "var(--text-muted)" }}>
-          {schedule.notes || "No notes."}
-        </p>
-      </div>
+function RewardFormImagePreview({
+  imageRaw,
+  t,
+}: {
+  imageRaw: string;
+  t: (key: string) => string;
+}) {
+  const images = splitRewardImageUrls(imageRaw);
 
-      <span style={scheduleBadgeStyle}>
-        <Clock size={13} />
-        {formatDate(schedule.scheduled_at)}
-      </span>
+  return (
+    <div style={formPreviewGridStyle}>
+      {images.map((image) => (
+        <img
+          key={image}
+          src={image}
+          alt="Reward preview"
+          style={formPreviewImageStyle}
+        />
+      ))}
+      <p style={helpTextStyle}>
+        {fallbackT(
+          t,
+          "rewardImageUrlHelp",
+          "Add one or more image URLs separated by commas, or upload multiple images above."
+        )}
+      </p>
     </div>
   );
 }
 
-function RedemptionRow({ redemption }: { redemption: RewardRedemptionLog }) {
+
+function RedemptionRow({
+  redemption,
+  onClick,
+}: {
+  redemption: RewardRedemptionLog;
+  onClick: () => void;
+}) {
   return (
-    <tr style={{ borderBottom: "1px solid var(--border-soft)" }}>
-      <td style={tdStyle}>{redemption.redemption_id.slice(0, 8)}</td>
+    <tr
+      onClick={onClick}
+      style={redemptionRowStyle}
+      title="Click to view redemption details"
+    >
+      <td style={tdStyle}>
+        <strong>{redemption.redemption_id.slice(0, 8)}</strong>
+      </td>
       <td style={tdStyle}>{redemption.retailer_user_id.slice(0, 8)}</td>
-      <td style={tdStyle}>{Number(redemption.quantity || 0).toLocaleString()}</td>
+      <td style={tdStyle}>
+        {Number(redemption.quantity || 0).toLocaleString()}
+      </td>
       <td style={tdStyle}>
         {Number(redemption.points_deducted || 0).toLocaleString()} pts
       </td>
-      <td style={tdStyle}>{redemption.status}</td>
+      <td style={tdStyle}>
+        <span style={redemptionStatusPillStyle}>{redemption.status}</span>
+      </td>
       <td style={tdStyle}>{formatDate(redemption.created_at)}</td>
     </tr>
+    
   );
 }
 
@@ -997,6 +1087,103 @@ function ConfirmRemoveRewardModal({
   );
 }
 
+type RewardRedemptionOptionalFields = RewardRedemptionLog & {
+  retailer_name?: string | null;
+  notes?: string | null;
+  retailer_location?: string | null;
+  updated_at?: string | null;
+};
+
+function RedemptionDetailDrawer({
+  redemption,
+  t,
+  onClose,
+}: {
+  redemption: RewardRedemptionLog;
+  t: (key: string) => string;
+  onClose: () => void;
+}) {
+  const item = redemption as RewardRedemptionOptionalFields;
+
+  return (
+    <div style={drawerOverlayStyle}>
+      <aside style={redemptionDrawerStyle}>
+        <div style={drawerHeaderStyle}>
+          <div>
+            <p style={mutedSmallTextStyle}>
+              {fallbackT(t, "rewardRedemptionDetails", "Reward Redemption Details")}
+            </p>
+            <h2 style={{ margin: "4px 0 0" }}>
+              {redemption.redemption_id.slice(0, 8)}
+            </h2>
+          </div>
+
+          <button type="button" className="secondary-btn" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <div style={drawerBodyStyle}>
+          <DetailLine
+            label={fallbackT(t, "redemptionId", "Redemption ID")}
+            value={redemption.redemption_id}
+          />
+          <DetailLine
+            label={fallbackT(t, "retailer", "Retailer")}
+            value={item.retailer_name || redemption.retailer_user_id}
+          />
+          <DetailLine
+            label={fallbackT(t, "retailerLocation", "Retailer Location")}
+            value={item.retailer_location || "—"}
+          />
+          <DetailLine
+            label={fallbackT(t, "quantityRedeemed", "Quantity Redeemed")}
+            value={Number(redemption.quantity || 0).toLocaleString()}
+          />
+          <DetailLine
+            label={fallbackT(t, "pointsDeducted", "Points Deducted")}
+            value={`${Number(redemption.points_deducted || 0).toLocaleString()} pts`}
+          />
+          <DetailLine
+            label={fallbackT(t, "redemptionStatus", "Redemption Status")}
+            value={redemption.status}
+          />
+          <DetailLine
+            label={fallbackT(t, "created", "Created")}
+            value={formatDate(redemption.created_at)}
+          />
+          <DetailLine
+            label={fallbackT(t, "updated", "Updated")}
+            value={formatDate(item.updated_at)}
+          />
+
+          <div style={noteBoxStyle}>
+            <strong>{fallbackT(t, "notes", "Notes")}</strong>
+            <p style={{ margin: "6px 0 0", color: "var(--text-muted)" }}>
+              {item.notes || fallbackT(t, "noNotesAvailable", "No notes available.")}
+            </p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function DetailLine({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <div style={detailLineStyle}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
 function MiniMetric({
   label,
   value,
@@ -1021,7 +1208,7 @@ function Badge({
 }) {
   const styles = {
     blue: {
-      background: "rgba(6, 53, 122, 0.9)",
+      background: "#6799c8",
       color: "white",
     },
     yellow: {
@@ -1093,24 +1280,135 @@ const backLinkStyle: CSSProperties = {
 
 const heroGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "1fr 1.1fr",
+  gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
   gap: 24,
   marginTop: 24,
+  alignItems: "stretch",
+};
+
+const thumbnailCardStyle: CSSProperties = {
+  padding: 0,
+  overflow: "hidden",
+  borderRadius: 22,
+  background:
+    "linear-gradient(135deg, rgba(122,193,67,0.14), rgba(103,153,200,0.22))",
+  minHeight: 360,
 };
 
 const imagePanelStyle: CSSProperties = {
-  height: 360,
+  width: "100%",
+  minHeight: 360,
+  height: "clamp(320px, 36vw, 430px)",
   background:
-    "linear-gradient(135deg, rgba(122,193,67,0.10), rgba(103,153,200,0.16))",
+    "linear-gradient(135deg, rgba(122,193,67,0.14), rgba(103,153,200,0.22))",
   display: "grid",
   placeItems: "center",
+  position: "relative",
+  overflow: "hidden",
 };
 
 const rewardImageStyle: CSSProperties = {
+  maxWidth: "82%",
+  maxHeight: "82%",
+  width: "auto",
+  height: "auto",
+  objectFit: "contain",
+  objectPosition: "center center",
+  display: "block",
+  transform: "translateY(-6%)",
+};
+
+const carouselDotsStyle: CSSProperties = {
+  position: "absolute",
+  bottom: 14,
+  left: 0,
+  right: 0,
+  display: "flex",
+  justifyContent: "center",
+  gap: 6,
+};
+
+const carouselDotStyle: CSSProperties = {
+  width: 8,
+  height: 8,
+  borderRadius: "50%",
+  background: "var(--bm-blue)",
+};
+
+const detailActionRowStyle: CSSProperties = {
+  display: "flex",
+  gap: 12,
+  marginTop: 22,
+  flexWrap: "wrap",
+};
+
+const detailActionButtonStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 10,
+  justifyContent: "center",
+};
+
+const redemptionRowStyle: CSSProperties = {
+  borderBottom: "1px solid var(--border-soft)",
+  cursor: "pointer",
+  transition: "background 0.18s ease",
+};
+
+const redemptionStatusPillStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  borderRadius: 999,
+  padding: "5px 10px",
+  background: "rgba(103, 153, 200, 0.14)",
+  color: "var(--text-brand-readable)",
+  fontWeight: 900,
+  fontSize: "0.78rem",
+};
+
+const redemptionDrawerStyle: CSSProperties = {
+  width: "min(560px, 100%)",
+  height: "100%",
+  background: "var(--bg-card)",
+  color: "var(--text-main)",
+  boxShadow: "-20px 0 50px rgba(15, 23, 42, 0.18)",
+  display: "flex",
+  flexDirection: "column",
+};
+
+const detailLineStyle: CSSProperties = {
+  display: "flex",
+  justifyContent: "space-between",
+  gap: 16,
+  borderBottom: "1px solid var(--border-soft)",
+  padding: "12px 0",
+  color: "var(--text-muted)",
+};
+
+const formPreviewGridStyle: CSSProperties = {
   width: "100%",
   height: "100%",
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(90px, 1fr))",
+  gap: 10,
+  padding: 12,
+  overflowY: "auto",
+};
+
+const formPreviewImageStyle: CSSProperties = {
+  width: "100%",
+  height: 90,
   objectFit: "contain",
-  padding: 26,
+  borderRadius: 12,
+  background: "white",
+  border: "1px solid var(--border-soft)",
+};
+
+const helpTextStyle: CSSProperties = {
+  margin: "6px 0 0",
+  color: "var(--text-muted)",
+  fontSize: "0.78rem",
+  lineHeight: 1.4,
 };
 
 const imageFallbackStyle: CSSProperties = {
@@ -1151,12 +1449,6 @@ const statsGridLargeStyle: CSSProperties = {
   marginTop: 24,
 };
 
-const twoColumnGridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "1fr 1fr",
-  gap: 24,
-  marginTop: 24,
-};
 
 const activityItemStyle: CSSProperties = {
   display: "grid",
@@ -1185,22 +1477,6 @@ const activityMetaStyle: CSSProperties = {
   gap: 6,
 };
 
-const scheduleItemStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: 14,
-  borderTop: "1px solid var(--border-soft)",
-  padding: "14px 0",
-};
-
-const scheduleBadgeStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  color: "var(--text-brand-readable)",
-  fontWeight: 800,
-  whiteSpace: "nowrap",
-};
 
 const tableStyle: CSSProperties = {
   width: "100%",

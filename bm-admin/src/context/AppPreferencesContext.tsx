@@ -287,6 +287,21 @@ removeReward: "Remove Reward",
 removeRewardWarning:
   "This will permanently remove this reward from the database. If it already has redemption history, hide it instead.",
 featured: "Featured",
+rewardAdminActivityLog: "Reward Admin Activity Log",
+rewardAdminActivitySubtitle:
+  "Tracks admin edits, pin changes, visibility changes, and internal notes for this reward.",
+noAdminActivityYet: "No admin activity yet.",
+rewardRedemptionDetails: "Reward Redemption Details",
+redemptionId: "Redemption ID",
+retailerLocation: "Retailer Location",
+created: "Created",
+updated: "Updated",
+notes: "Notes",
+noNotesAvailable: "No notes available.",
+uploadRewardImages: "Upload Reward Images",
+uploadingImages: "Uploading images...",
+rewardImageUrlHelp:
+  "Add one or more image URLs separated by commas, or upload multiple images above.",
     },
   
     vi: {
@@ -559,6 +574,21 @@ removeReward: "Xóa phần thưởng",
 removeRewardWarning:
   "Thao tác này sẽ xóa vĩnh viễn phần thưởng khỏi cơ sở dữ liệu. Nếu phần thưởng đã có lịch sử đổi thưởng, hãy ẩn thay vì xóa.",
 featured: "Nổi bật",
+rewardAdminActivityLog: "Nhật ký hoạt động admin của phần thưởng",
+rewardAdminActivitySubtitle:
+  "Theo dõi chỉnh sửa của admin, thay đổi ghim, thay đổi hiển thị và ghi chú nội bộ cho phần thưởng này.",
+noAdminActivityYet: "Chưa có hoạt động admin.",
+rewardRedemptionDetails: "Chi tiết đổi thưởng",
+redemptionId: "ID đổi thưởng",
+retailerLocation: "Vị trí nhà bán lẻ",
+created: "Ngày tạo",
+updated: "Ngày cập nhật",
+notes: "Ghi chú",
+noNotesAvailable: "Không có ghi chú.",
+uploadRewardImages: "Tải ảnh phần thưởng",
+uploadingImages: "Đang tải ảnh...",
+rewardImageUrlHelp:
+  "Thêm một hoặc nhiều URL ảnh, phân tách bằng dấu phẩy, hoặc tải nhiều ảnh ở phía trên.",
     },
   
     zh: {
@@ -821,6 +851,21 @@ removeReward: "删除奖励",
 removeRewardWarning:
   "这将从数据库中永久删除该奖励。如果该奖励已有兑换记录，请改为隐藏它。",
 featured: "推荐",
+rewardAdminActivityLog: "奖励管理员活动记录",
+rewardAdminActivitySubtitle:
+  "记录管理员编辑、置顶更改、可见性更改和该奖励的内部备注。",
+noAdminActivityYet: "暂无管理员活动。",
+rewardRedemptionDetails: "兑换详情",
+redemptionId: "兑换 ID",
+retailerLocation: "零售商位置",
+created: "创建时间",
+updated: "更新时间",
+notes: "备注",
+noNotesAvailable: "暂无备注。",
+uploadRewardImages: "上传奖励图片",
+uploadingImages: "正在上传图片...",
+rewardImageUrlHelp:
+  "添加一个或多个图片 URL，用逗号分隔，或在上方上传多张图片。",
     },
   
     ms: {
@@ -1092,6 +1137,21 @@ removeReward: "Buang Ganjaran",
 removeRewardWarning:
   "Ini akan membuang ganjaran ini secara kekal daripada pangkalan data. Jika ganjaran sudah mempunyai sejarah penebusan, sembunyikan ganjaran itu sebaliknya.",
 featured: "Ditampilkan",
+rewardAdminActivityLog: "Log Aktiviti Admin Ganjaran",
+rewardAdminActivitySubtitle:
+  "Menjejaki suntingan admin, perubahan pin, perubahan keterlihatan, dan nota dalaman untuk ganjaran ini.",
+noAdminActivityYet: "Tiada aktiviti admin lagi.",
+rewardRedemptionDetails: "Butiran Penebusan Ganjaran",
+redemptionId: "ID Penebusan",
+retailerLocation: "Lokasi Peruncit",
+created: "Dicipta",
+updated: "Dikemas Kini",
+notes: "Nota",
+noNotesAvailable: "Tiada nota tersedia.",
+uploadRewardImages: "Muat Naik Imej Ganjaran",
+uploadingImages: "Sedang memuat naik imej...",
+rewardImageUrlHelp:
+  "Tambah satu atau lebih URL imej dipisahkan dengan koma, atau muat naik beberapa imej di atas.",
     },
   };
   
