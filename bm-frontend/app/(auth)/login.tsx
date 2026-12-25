@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Alert, Image, ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Image, ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { BM } from '@/constants/theme';
@@ -75,6 +75,7 @@ export default function LoginScreen() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<SignupState>(initialSignup);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
   const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
 
   useEffect(() => {
@@ -105,6 +106,7 @@ export default function LoginScreen() {
     setSignupOpen(false);
     setStep(0);
     setForm(initialSignup);
+    setFormError('');
     setCountryDropdownOpen(false);
   };
 
@@ -126,13 +128,15 @@ export default function LoginScreen() {
   const next = () => {
     const error = validateStep();
     if (error) {
-      Alert.alert('Missing information', error);
+      setFormError(error);
       return;
     }
+    setFormError('');
     setStep((prev) => Math.min(prev + 1, 5));
   };
 
   const goBack = () => {
+    setFormError('');
     if (step === 0) closeSignup();
     else setStep((prev) => prev - 1);
   };
@@ -140,9 +144,10 @@ export default function LoginScreen() {
   const completeSignup = async () => {
     const error = validateStep();
     if (error) {
-      Alert.alert('Missing information', error);
+      setFormError(error);
       return;
     }
+    setFormError('');
     setSubmitting(true);
     try {
       const username = form.username.trim() || `${fullPhoneNumber.replace(/\D/g, '')}@bm.local`;
@@ -165,7 +170,7 @@ export default function LoginScreen() {
       });
       router.replace(form.role === 'tce' ? '/tce-dashboard' : '/home-retailers');
     } catch (err: any) {
-      Alert.alert('Signup issue', err?.message || 'The signup could not be completed.');
+      setFormError(err?.message || 'The signup could not be completed.');
     } finally {
       setSubmitting(false);
     }
@@ -339,6 +344,7 @@ export default function LoginScreen() {
           <Pressable style={styles.backButton} onPress={goBack}><Feather name="arrow-left" size={30} color="#0A0908" /></Pressable>
           <ScrollView contentContainerStyle={styles.onboardingContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {renderSignupStep()}
+            {formError ? <Text accessibilityRole="alert" style={styles.errorText}>{formError}</Text> : null}
           </ScrollView>
           <View style={styles.stepDots}>{[0,1,2,3,4,5].map((x) => <View key={x} style={[styles.dot, x === step && styles.dotActive]} />)}</View>
         </View>
@@ -379,6 +385,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  errorText: { color: '#B42318', backgroundColor: '#FEF3F2', borderRadius: 12, padding: 10, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   background: { flex: 1 },
   scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(255,255,255,0.18)' },
   darkToggle: { position: 'absolute', right: 22, top: 22, width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.78)', alignItems: 'center', justifyContent: 'center', zIndex: 4, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, borderWidth: 1.5, borderColor: '#0A0908' },

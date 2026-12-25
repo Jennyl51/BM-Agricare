@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, Pressable, ImageBackground, Image, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ImageBackground, Image, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { login, signup } from '@/services/authApi';
@@ -16,10 +16,12 @@ export default function TCELoginPage() {
   const [name, setName] = useState('TCE Admin');
   const [phone, setPhone] = useState('+84 000 000');
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const handleSubmit = async () => {
+    setFormError('');
     if (!username || !password || (mode === 'signup' && !name)) {
-      Alert.alert('Missing information', 'Please enter the required account information.');
+      setFormError('Please enter the required account information.');
       return;
     }
     setSubmitting(true);
@@ -28,7 +30,7 @@ export default function TCELoginPage() {
       else await login(username, password);
       router.replace('/tce-dashboard');
     } catch (err: any) {
-      Alert.alert('Login issue', err?.message || 'Please check backend connection or use the demo account.');
+      setFormError(err?.message || 'Login failed. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -46,6 +48,7 @@ export default function TCELoginPage() {
           <TextInput placeholder="Email / Username" placeholderTextColor="#8EA08B" value={username} onChangeText={setUsername} autoCapitalize="none" style={styles.input} />
           {mode === 'signup' ? <TextInput placeholder="Phone number" placeholderTextColor="#8EA08B" value={phone} onChangeText={setPhone} style={styles.input} /> : null}
           <TextInput placeholder="Password" placeholderTextColor="#8EA08B" value={password} onChangeText={setPassword} secureTextEntry style={styles.input} />
+          {formError ? <Text accessibilityRole="alert" style={styles.errorText}>{formError}</Text> : null}
           <BounceButton style={styles.button} onPress={handleSubmit} disabled={submitting}>
             <Text style={styles.buttonText}>{submitting ? 'Opening...' : mode === 'login' ? 'Login to TCE App' : 'Create TCE Account'}</Text>
           </BounceButton>
@@ -68,5 +71,6 @@ const styles = StyleSheet.create({
   input: { width: '100%', padding: 14, borderWidth: 1, borderColor: '#dbe7d5', borderRadius: 15, backgroundColor: 'white', fontSize: 15, fontWeight: '700', color: '#0A0908' },
   button: { padding: 16, borderRadius: 16, backgroundColor: BM.deepBlue, marginTop: 6 },
   buttonText: { color: 'white', textAlign: 'center', fontWeight: '900' },
+  errorText: { color: '#B42318', backgroundColor: '#FEF3F2', borderRadius: 12, padding: 10, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   linkText: { color: BM.deepBlue, fontSize: 12, fontWeight: '900', textAlign: 'center', marginTop: 2 },
 });
