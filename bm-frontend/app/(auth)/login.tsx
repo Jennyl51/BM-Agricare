@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
 import { BM } from '@/constants/theme';
 import { BackgroundBlobs, BounceButton, FadeIn } from '@/components/AgricareUI';
 import { useApp } from '@/components/AppContext';
@@ -11,20 +12,20 @@ type Role = 'retailer' | 'tce' | null;
 
 type CountryOption = {
   label: string;
+  iso: CountryCode;
   dialCode: string;
   flag: string;
   example: string;
-  minDigits: number;
 };
 
 const COUNTRY_OPTIONS: CountryOption[] = [
-  { label: 'Vietnam', dialCode: '+84', flag: '🇻🇳', example: '38 405 7680', minDigits: 8 },
-  { label: 'United States', dialCode: '+1', flag: '🇺🇸', example: '415 555 0123', minDigits: 10 },
-  { label: 'Philippines', dialCode: '+63', flag: '🇵🇭', example: '917 555 0123', minDigits: 10 },
-  { label: 'Malaysia', dialCode: '+60', flag: '🇲🇾', example: '12 345 6789', minDigits: 8 },
-  { label: 'Singapore', dialCode: '+65', flag: '🇸🇬', example: '8123 4567', minDigits: 8 },
-  { label: 'Indonesia', dialCode: '+62', flag: '🇮🇩', example: '812 3456 7890', minDigits: 9 },
-  { label: 'Thailand', dialCode: '+66', flag: '🇹🇭', example: '81 234 5678', minDigits: 8 },
+  { label: 'Vietnam', iso: 'VN', dialCode: '+84', flag: '🇻🇳', example: '38 405 7680' },
+  { label: 'United States', iso: 'US', dialCode: '+1', flag: '🇺🇸', example: '415 555 0123' },
+  { label: 'Philippines', iso: 'PH', dialCode: '+63', flag: '🇵🇭', example: '917 555 0123' },
+  { label: 'Malaysia', iso: 'MY', dialCode: '+60', flag: '🇲🇾', example: '12 345 6789' },
+  { label: 'Singapore', iso: 'SG', dialCode: '+65', flag: '🇸🇬', example: '8123 4567' },
+  { label: 'Indonesia', iso: 'ID', dialCode: '+62', flag: '🇮🇩', example: '812 3456 7890' },
+  { label: 'Thailand', iso: 'TH', dialCode: '+66', flag: '🇹🇭', example: '81 234 5678' },
 ];
 
 type SignupState = {
@@ -99,6 +100,7 @@ export default function LoginScreen() {
     [form.phoneCountryCode]
   );
   const fullPhoneNumber = useMemo(() => `${selectedCountry.dialCode} ${form.phone}`.trim(), [selectedCountry.dialCode, form.phone]);
+  const parsedPhone = parsePhoneNumberFromString(form.phone, selectedCountry.iso);
 
   const patch = (updates: Partial<SignupState>) => setForm((prev) => ({ ...prev, ...updates }));
 
@@ -112,7 +114,7 @@ export default function LoginScreen() {
 
   const validateStep = () => {
     if (step === 0 && !form.role) return 'Please pick Retailer or TCE first.';
-    if (step === 1 && form.phone.replace(/\D/g, '').length < selectedCountry.minDigits) return `Please enter a valid ${selectedCountry.label} phone number.`;
+    if (step === 1 && !parsedPhone?.isValid()) return `Please enter a valid ${selectedCountry.label} phone number.`;
     if (step === 2 && form.code !== DEMO_VERIFICATION_CODE) return `Invalid verification code. For demo, use ${DEMO_VERIFICATION_CODE}.`;
     if (step === 3 && (!form.firstName.trim() || !form.lastName.trim())) return 'Please enter your first and last name.';
     if (step === 4) {
@@ -158,7 +160,7 @@ export default function LoginScreen() {
         first_name: form.firstName.trim(),
         last_name: form.lastName.trim(),
         email: username.includes('@') ? username : `${username}@bm-agricare.local`,
-        phone_number: fullPhoneNumber,
+        phone_number: parsedPhone?.number,
         // The backend calls retailers 'base' (see UserType in api/routes/auth.py).
         user_type: form.role === 'retailer' ? 'base' : form.role,
         store_name: form.storeName,
