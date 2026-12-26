@@ -171,7 +171,8 @@ export default function LoginScreen() {
         profile_photo_status: form.photoReady ? 'placeholder_confirmed' : 'missing',
         verified: true,
       });
-      router.replace(form.role === 'tce' ? '/tce-dashboard' : '/home-retailers');
+      // Signup doesn't return a login token, so they need to log in next.
+      router.replace(form.role === 'tce' ? '/TCELoginPage' : '/RetailerLoginPage');
     } catch (err: any) {
       setFormError(err?.message || 'The signup could not be completed.');
     } finally {
