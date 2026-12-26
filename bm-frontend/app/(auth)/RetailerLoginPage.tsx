@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, Pressable, ImageBackground, Image, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ImageBackground, Image, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { login, signup } from '@/services/authApi';
@@ -16,19 +16,22 @@ export default function RetailerLoginPage() {
   const [name, setName] = useState('Tin Bao Tran');
   const [phone, setPhone] = useState('+84 000 000');
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const handleSubmit = async () => {
+    setFormError('');
     if (!username || !password || (mode === 'signup' && !name)) {
-      Alert.alert('Missing information', 'Please enter the required account information.');
+      setFormError('Please enter the required account information.');
       return;
     }
     setSubmitting(true);
     try {
-      if (mode === 'signup') await signup({ username, password, name, email: username, phone_number: phone, user_type: 'retailer' });
+      // The backend calls retailers 'base' (see UserType in api/routes/auth.py).
+      if (mode === 'signup') await signup({ username, password, name, email: username, phone_number: phone, user_type: 'base' });
       else await login(username, password);
       router.replace('/home-retailers');
     } catch (err: any) {
-      Alert.alert('Login issue', err?.message || 'Please check backend connection or use the demo account.');
+      setFormError(err?.message || 'Login failed. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -46,6 +49,7 @@ export default function RetailerLoginPage() {
           <TextInput placeholder="Email / Username" placeholderTextColor="#8EA08B" value={username} onChangeText={setUsername} autoCapitalize="none" style={styles.input} />
           {mode === 'signup' ? <TextInput placeholder="Phone number" placeholderTextColor="#8EA08B" value={phone} onChangeText={setPhone} style={styles.input} /> : null}
           <TextInput placeholder="Password" placeholderTextColor="#8EA08B" value={password} onChangeText={setPassword} secureTextEntry style={styles.input} />
+          {formError ? <Text accessibilityRole="alert" style={styles.errorText}>{formError}</Text> : null}
           <BounceButton style={styles.button} onPress={handleSubmit} disabled={submitting}>
             <Text style={styles.buttonText}>{submitting ? 'Opening...' : mode === 'login' ? 'Login to Retailer App' : 'Create Retailer Account'}</Text>
           </BounceButton>
@@ -68,5 +72,6 @@ const styles = StyleSheet.create({
   input: { width: '100%', padding: 14, borderWidth: 1, borderColor: '#dbe7d5', borderRadius: 15, backgroundColor: 'white', fontSize: 15, fontWeight: '700', color: '#0A0908' },
   button: { padding: 16, borderRadius: 16, backgroundColor: BM.deepBlue, marginTop: 6 },
   buttonText: { color: 'white', textAlign: 'center', fontWeight: '900' },
+  errorText: { color: '#B42318', backgroundColor: '#FEF3F2', borderRadius: 12, padding: 10, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   linkText: { color: BM.deepBlue, fontSize: 12, fontWeight: '900', textAlign: 'center', marginTop: 2 },
 });

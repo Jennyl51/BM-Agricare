@@ -38,7 +38,7 @@ def get_engine(secret_name: str = "database-2", region: str = "us-east-2") -> En
     2. Otherwise load RDS credentials from AWS Secrets Manager.
 
     Local tunnel example:
-    DATABASE_URL=postgresql+psycopg2://postgres:bmoppass2026@127.0.0.1:5434/test?sslmode=require
+    DATABASE_URL=postgresql+psycopg2://postgres:PASSWORD@127.0.0.1:5434/test?sslmode=require
     """
 
     direct_url = os.getenv("DATABASE_URL")
