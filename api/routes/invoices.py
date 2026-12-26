@@ -23,8 +23,6 @@ class InvoiceItem(BaseModel):
 class CreateInvoiceRequest(BaseModel):
     items: List[InvoiceItem]
     invoice_photo_url: str
-    gps_lat: float
-    gps_lon: float
     invoice_timestamp: str
 
 class UpdateInvoiceStatusRequest(BaseModel):
