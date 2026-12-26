@@ -16,7 +16,7 @@ SECRET_NAME = "database-2"
 engine = get_engine(SECRET_NAME, REGION)
 
 class InvoiceItem(BaseModel):
-    product_id: str
+    product_id: uuid.UUID
     quantity: int
     price: float
 
@@ -55,37 +55,52 @@ def create_invoice(request: CreateInvoiceRequest, user=Depends(require_retailer)
 
     try:
         with engine.connect() as conn:
+            # Work out totals here so the app can't send its own points.
+            total_amount = 0
+            total_points = 0
+            for item in request.items:
+                point_factor = conn.execute(
+                    text("SELECT COALESCE(point_factor, 0) FROM products WHERE product_id = :product_id"),
+                    {"product_id": str(item.product_id)},
+                ).scalar()
+                if point_factor is None:
+                    raise HTTPException(status_code=400, detail="Product not found - Không tìm thấy sản phẩm")
+                total_amount += item.quantity * round(item.price)
+                total_points += item.quantity * point_factor
+
+            # The TCE reviews first, so the admin status starts as waiting_tce.
             conn.execute(
                 text("""
-                    INSERT INTO invoices (invoice_id, retailer_id, invoice_photo_url, gps_lat, gps_lon,
-                        invoice_timestamp, submission_status, created_at)
-                    VALUES (:invoice_id, :retailer_id, :invoice_photo_url, :gps_lat, :gps_lon,
-                        :invoice_timestamp, 'pending', :created_at)
+                    INSERT INTO invoices (invoice_id, retailer_id, photo_url, created_at,
+                        status, tce_status, admin_status, total_amount, total_points)
+                    VALUES (:invoice_id, :retailer_id, :photo_url, :created_at,
+                        'pending', 'pending', 'waiting_tce', :total_amount, :total_points)
                 """),
                 {
                     "invoice_id": invoice_id,
                     "retailer_id": retailer_id,
-                    "invoice_photo_url": request.invoice_photo_url,
-                    "gps_lat": request.gps_lat,
-                    "gps_lon": request.gps_lon,
-                    "invoice_timestamp": request.invoice_timestamp,
+                    "photo_url": request.invoice_photo_url,
                     "created_at": now,
+                    "total_amount": total_amount,
+                    "total_points": total_points,
                 },
             )
             for item in request.items:
                 conn.execute(
                     text("""
-                        INSERT INTO invoice_items (invoice_id, product_id, quantity, price)
+                        INSERT INTO invoice_items (invoice_id, product_id, quantity, price_at_purchase)
                         VALUES (:invoice_id, :product_id, :quantity, :price)
                     """),
                     {
                         "invoice_id": invoice_id,
-                        "product_id": item.product_id,
+                        "product_id": str(item.product_id),
                         "quantity": item.quantity,
-                        "price": item.price,
+                        "price": round(item.price),
                     },
                 )
             conn.commit()
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=503, detail=str(e))
 
