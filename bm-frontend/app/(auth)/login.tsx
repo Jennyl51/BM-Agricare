@@ -159,7 +159,8 @@ export default function LoginScreen() {
         last_name: form.lastName.trim(),
         email: username.includes('@') ? username : `${username}@bm-agricare.local`,
         phone_number: fullPhoneNumber,
-        user_type: form.role,
+        // The backend calls retailers 'base' (see UserType in api/routes/auth.py).
+        user_type: form.role === 'retailer' ? 'base' : form.role,
         store_name: form.storeName,
         store_location: form.storeLocation,
         region: form.role === 'tce' ? form.region : form.storeLocation,

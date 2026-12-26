@@ -26,7 +26,8 @@ export default function RetailerLoginPage() {
     }
     setSubmitting(true);
     try {
-      if (mode === 'signup') await signup({ username, password, name, email: username, phone_number: phone, user_type: 'retailer' });
+      // The backend calls retailers 'base' (see UserType in api/routes/auth.py).
+      if (mode === 'signup') await signup({ username, password, name, email: username, phone_number: phone, user_type: 'base' });
       else await login(username, password);
       router.replace('/home-retailers');
     } catch (err: any) {
