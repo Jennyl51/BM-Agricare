@@ -126,34 +126,66 @@ def list_invoices(user=Depends(get_current_user)):
             if user_type in ("base", "retailer"):
                 result = conn.execute(
                     text("""
-                        SELECT invoice_id, retailer_id, invoice_timestamp, submission_status, invoice_photo_url
+                        SELECT invoice_id, retailer_id,
+                               created_at AT TIME ZONE 'UTC' AS invoice_timestamp,
+                               status AS submission_status,
+                               photo_url AS invoice_photo_url,
+                               COALESCE(total_points, 0) AS points_awarded
                         FROM invoices WHERE retailer_id = :user_id
-                        ORDER BY invoice_timestamp DESC
+                        ORDER BY created_at DESC
                     """),
                     {"user_id": user_id},
                 )
             elif user_type == "tce":
                 result = conn.execute(
                     text("""
-                        SELECT i.invoice_id, i.retailer_id, i.invoice_timestamp, i.submission_status, i.invoice_photo_url
+                        SELECT i.invoice_id, i.retailer_id,
+                               i.created_at AT TIME ZONE 'UTC' AS invoice_timestamp,
+                               i.status AS submission_status,
+                               i.photo_url AS invoice_photo_url,
+                               COALESCE(i.total_points, 0) AS points_awarded
                         FROM invoices i
                         JOIN retailers r ON i.retailer_id = r.user_id
                         WHERE r.assigned_tce_id = :user_id
-                        ORDER BY i.invoice_timestamp DESC
+                        ORDER BY i.created_at DESC
                     """),
                     {"user_id": user_id},
                 )
             elif user_type == "admin":
                 result = conn.execute(
                     text("""
-                        SELECT invoice_id, retailer_id, invoice_timestamp, submission_status, invoice_photo_url
-                        FROM invoices ORDER BY invoice_timestamp DESC
+                        SELECT invoice_id, retailer_id,
+                               created_at AT TIME ZONE 'UTC' AS invoice_timestamp,
+                               status AS submission_status,
+                               photo_url AS invoice_photo_url,
+                               COALESCE(total_points, 0) AS points_awarded
+                        FROM invoices ORDER BY created_at DESC
                     """)
                 )
             else:
                 raise HTTPException(status_code=403, detail="Not authorized - Bạn không có quyền truy cập")
 
             rows = [dict(row) for row in result.mappings()]
+
+            # Attach each invoice's products, since the app shows them in the list.
+            invoices_by_id = {}
+            for row in rows:
+                row["items"] = []
+                invoices_by_id[row["invoice_id"]] = row
+
+            items = conn.execute(
+                text("""
+                    SELECT it.invoice_id, it.product_id, p.product_name AS name,
+                           it.quantity, it.price_at_purchase AS price
+                    FROM invoice_items it
+                    LEFT JOIN products p ON p.product_id = it.product_id
+                    WHERE it.invoice_id = ANY(CAST(:invoice_ids AS uuid[]))
+                """),
+                {"invoice_ids": [str(invoice_id) for invoice_id in invoices_by_id]},
+            )
+            for item in items.mappings():
+                item = dict(item)
+                invoices_by_id[item.pop("invoice_id")]["items"].append(item)
         return rows
     except HTTPException:
         raise
