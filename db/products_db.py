@@ -34,11 +34,15 @@ def fetch_products_list() -> List[Dict[str, Any]]:
 	query = """
 	SELECT
 		product_id,
-		product_name,
-		category,
-		price,
-		point_factor
-	FROM products;
+		product_name AS name,
+		COALESCE(category, '') AS category,
+		COALESCE(price, 0) AS price,
+		COALESCE(point_factor, 0) AS points_factor,
+		description,
+		image_url
+	FROM products
+	WHERE COALESCE(is_active, TRUE) = TRUE
+	ORDER BY product_name;
 	"""
 	with engine.connect() as conn:
 		result = conn.execute(text(query))
