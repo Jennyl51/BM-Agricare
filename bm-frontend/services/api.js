@@ -939,8 +939,6 @@ function mockResponse(endpoint, method = 'GET', body = null) {
       submission_status: 'pending',
       status: 'pending',
       invoice_photo_url: body?.invoice_photo_url,
-      gps_lat: body?.gps_lat,
-      gps_lon: body?.gps_lon,
       items: body?.items || [],
     });
 

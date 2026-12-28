@@ -16,15 +16,13 @@ SECRET_NAME = "database-2"
 engine = get_engine(SECRET_NAME, REGION)
 
 class InvoiceItem(BaseModel):
-    product_id: str
+    product_id: uuid.UUID
     quantity: int
     price: float
 
 class CreateInvoiceRequest(BaseModel):
     items: List[InvoiceItem]
     invoice_photo_url: str
-    gps_lat: float
-    gps_lon: float
     invoice_timestamp: str
 
 class UpdateInvoiceStatusRequest(BaseModel):
@@ -55,37 +53,52 @@ def create_invoice(request: CreateInvoiceRequest, user=Depends(require_retailer)
 
     try:
         with engine.connect() as conn:
+            # Work out totals here so the app can't send its own points.
+            total_amount = 0
+            total_points = 0
+            for item in request.items:
+                point_factor = conn.execute(
+                    text("SELECT COALESCE(point_factor, 0) FROM products WHERE product_id = :product_id"),
+                    {"product_id": str(item.product_id)},
+                ).scalar()
+                if point_factor is None:
+                    raise HTTPException(status_code=400, detail="Product not found - Không tìm thấy sản phẩm")
+                total_amount += item.quantity * round(item.price)
+                total_points += item.quantity * point_factor
+
+            # The TCE reviews first, so the admin status starts as waiting_tce.
             conn.execute(
                 text("""
-                    INSERT INTO invoices (invoice_id, retailer_id, invoice_photo_url, gps_lat, gps_lon,
-                        invoice_timestamp, submission_status, created_at)
-                    VALUES (:invoice_id, :retailer_id, :invoice_photo_url, :gps_lat, :gps_lon,
-                        :invoice_timestamp, 'pending', :created_at)
+                    INSERT INTO invoices (invoice_id, retailer_id, photo_url, created_at,
+                        status, tce_status, admin_status, total_amount, total_points)
+                    VALUES (:invoice_id, :retailer_id, :photo_url, :created_at,
+                        'pending', 'pending', 'waiting_tce', :total_amount, :total_points)
                 """),
                 {
                     "invoice_id": invoice_id,
                     "retailer_id": retailer_id,
-                    "invoice_photo_url": request.invoice_photo_url,
-                    "gps_lat": request.gps_lat,
-                    "gps_lon": request.gps_lon,
-                    "invoice_timestamp": request.invoice_timestamp,
+                    "photo_url": request.invoice_photo_url,
                     "created_at": now,
+                    "total_amount": total_amount,
+                    "total_points": total_points,
                 },
             )
             for item in request.items:
                 conn.execute(
                     text("""
-                        INSERT INTO invoice_items (invoice_id, product_id, quantity, price)
+                        INSERT INTO invoice_items (invoice_id, product_id, quantity, price_at_purchase)
                         VALUES (:invoice_id, :product_id, :quantity, :price)
                     """),
                     {
                         "invoice_id": invoice_id,
-                        "product_id": item.product_id,
+                        "product_id": str(item.product_id),
                         "quantity": item.quantity,
-                        "price": item.price,
+                        "price": round(item.price),
                     },
                 )
             conn.commit()
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=503, detail=str(e))
 
@@ -111,36 +124,74 @@ def list_invoices(user=Depends(get_current_user)):
     try:
         with engine.connect() as conn:
             if user_type in ("base", "retailer"):
+                # The app only knows these four labels. in_process = TCE approved, waiting on admin.
                 result = conn.execute(
                     text("""
-                        SELECT invoice_id, retailer_id, invoice_timestamp, submission_status, invoice_photo_url
+                        SELECT invoice_id, retailer_id,
+                               created_at AT TIME ZONE 'UTC' AS invoice_timestamp,
+                               CASE
+                                   WHEN tce_status = 'rejected' OR admin_status = 'rejected' THEN 'rejected'
+                                   WHEN admin_status = 'approved' THEN 'completed'
+                                   WHEN tce_status = 'approved' THEN 'in_process'
+                                   ELSE 'pending'
+                               END AS submission_status,
+                               photo_url AS invoice_photo_url,
+                               COALESCE(total_points, 0) AS points_awarded
                         FROM invoices WHERE retailer_id = :user_id
-                        ORDER BY invoice_timestamp DESC
+                        ORDER BY created_at DESC
                     """),
                     {"user_id": user_id},
                 )
             elif user_type == "tce":
                 result = conn.execute(
                     text("""
-                        SELECT i.invoice_id, i.retailer_id, i.invoice_timestamp, i.submission_status, i.invoice_photo_url
+                        SELECT i.invoice_id, i.retailer_id,
+                               i.created_at AT TIME ZONE 'UTC' AS invoice_timestamp,
+                               i.status AS submission_status,
+                               i.photo_url AS invoice_photo_url,
+                               COALESCE(i.total_points, 0) AS points_awarded
                         FROM invoices i
                         JOIN retailers r ON i.retailer_id = r.user_id
                         WHERE r.assigned_tce_id = :user_id
-                        ORDER BY i.invoice_timestamp DESC
+                        ORDER BY i.created_at DESC
                     """),
                     {"user_id": user_id},
                 )
             elif user_type == "admin":
                 result = conn.execute(
                     text("""
-                        SELECT invoice_id, retailer_id, invoice_timestamp, submission_status, invoice_photo_url
-                        FROM invoices ORDER BY invoice_timestamp DESC
+                        SELECT invoice_id, retailer_id,
+                               created_at AT TIME ZONE 'UTC' AS invoice_timestamp,
+                               status AS submission_status,
+                               photo_url AS invoice_photo_url,
+                               COALESCE(total_points, 0) AS points_awarded
+                        FROM invoices ORDER BY created_at DESC
                     """)
                 )
             else:
                 raise HTTPException(status_code=403, detail="Not authorized - Bạn không có quyền truy cập")
 
             rows = [dict(row) for row in result.mappings()]
+
+            # Attach each invoice's products, since the app shows them in the list.
+            invoices_by_id = {}
+            for row in rows:
+                row["items"] = []
+                invoices_by_id[row["invoice_id"]] = row
+
+            items = conn.execute(
+                text("""
+                    SELECT it.invoice_id, it.product_id, p.product_name AS name,
+                           it.quantity, it.price_at_purchase AS price
+                    FROM invoice_items it
+                    LEFT JOIN products p ON p.product_id = it.product_id
+                    WHERE it.invoice_id = ANY(CAST(:invoice_ids AS uuid[]))
+                """),
+                {"invoice_ids": [str(invoice_id) for invoice_id in invoices_by_id]},
+            )
+            for item in items.mappings():
+                item = dict(item)
+                invoices_by_id[item.pop("invoice_id")]["items"].append(item)
         return rows
     except HTTPException:
         raise

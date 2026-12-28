@@ -4,6 +4,7 @@ from fastapi.responses import FileResponse
 from api.routes.auth import router as auth_router
 from api.routes.users import router as users_router
 from api.routes.invoices import router as invoices_router
+from api.routes.products import router as products_router
 from api.routes.rewards import router as rewards_router
 from api.routes.guidelines import router as guidelines_router
 from api.routes.admin_auth import router as admin_auth_router
@@ -32,6 +33,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(invoices_router)
+app.include_router(products_router)
 app.include_router(rewards_router)
 app.include_router(guidelines_router)
 # admin

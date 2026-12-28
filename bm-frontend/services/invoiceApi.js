@@ -23,12 +23,10 @@ export async function addDraftItem(item) {
   return next;
 }
 
-export function submitInvoice({ items, invoice_photo_url = 'local-demo.pdf', gps_lat = 10.8231, gps_lon = 106.6297 }) {
+export function submitInvoice({ items, invoice_photo_url = 'local-demo.pdf' }) {
   return apiRequest('/invoices', 'POST', {
     items: items.map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity || 0), price: Number(item.price || 0) })),
     invoice_photo_url,
-    gps_lat,
-    gps_lon,
     invoice_timestamp: new Date().toISOString(),
   });
 }
