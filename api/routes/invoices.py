@@ -124,11 +124,17 @@ def list_invoices(user=Depends(get_current_user)):
     try:
         with engine.connect() as conn:
             if user_type in ("base", "retailer"):
+                # The app only knows these four labels. in_process = TCE approved, waiting on admin.
                 result = conn.execute(
                     text("""
                         SELECT invoice_id, retailer_id,
                                created_at AT TIME ZONE 'UTC' AS invoice_timestamp,
-                               status AS submission_status,
+                               CASE
+                                   WHEN tce_status = 'rejected' OR admin_status = 'rejected' THEN 'rejected'
+                                   WHEN admin_status = 'approved' THEN 'completed'
+                                   WHEN tce_status = 'approved' THEN 'in_process'
+                                   ELSE 'pending'
+                               END AS submission_status,
                                photo_url AS invoice_photo_url,
                                COALESCE(total_points, 0) AS points_awarded
                         FROM invoices WHERE retailer_id = :user_id
