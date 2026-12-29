@@ -19,6 +19,8 @@ const emptyItem: InvoiceItem = { product_id: '', name: '', quantity: '1', price:
 export default function UploadInvoiceScreen() {
   const { theme, darkMode } = useApp();
   const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsFailed, setProductsFailed] = useState(false);
   const [items, setItems] = useState<InvoiceItem[]>([emptyItem]);
   const [pdfFile, setPdfFile] = useState<{ name?: string; uri?: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -28,9 +30,9 @@ export default function UploadInvoiceScreen() {
   const [pickerIndex, setPickerIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    Promise.all([getProductsList(), getInvoiceDraft()])
-      .then(([productData, draftData]) => {
-        if (Array.isArray(productData)) setProducts(productData);
+    getProductsList().then((data) => Array.isArray(data) && setProducts(data)).catch(() => setProductsFailed(true)).finally(() => setProductsLoading(false));
+    getInvoiceDraft()
+      .then((draftData) => {
         if (Array.isArray(draftData) && draftData.length) {
           setItems(draftData.map((item: any) => ({
             product_id: item.product_id,
@@ -180,6 +182,8 @@ export default function UploadInvoiceScreen() {
         <View style={[styles.overlayCard, { backgroundColor: theme.card }]}> 
           <View style={styles.modalHeader}><Text style={[styles.modalTitle, { color: theme.text }]}>Choose product</Text><Pressable onPress={() => setPickerIndex(null)}><Feather name="x" size={22} color={theme.text} /></Pressable></View>
           <ScrollView style={{ maxHeight: 310 }} showsVerticalScrollIndicator={false}>
+            {productsLoading ? <Text style={[styles.reviewCopy, { color: theme.muted }]}>Loading products...</Text> : null}
+            {productsFailed ? <Text style={[styles.reviewCopy, { color: theme.muted }]}>Couldn&apos;t load products. Check your connection and refresh the page.</Text> : null}
             {products.map((p) => (
               <Pressable key={p.product_id} style={styles.productChoice} onPress={() => pickerIndex !== null && chooseProduct(pickerIndex, p)}>
                 <Text style={[styles.choiceName, { color: theme.text }]}>{p.name}</Text>

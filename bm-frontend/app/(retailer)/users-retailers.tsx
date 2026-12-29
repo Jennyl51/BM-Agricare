@@ -17,17 +17,23 @@ export default function UsersRetailers() {
   const [profile, setProfile] = useState<Profile>({ name: 'Retailer' });
   const [invoices, setInvoices] = useState<any[]>([]);
   const [history, setHistory] = useState<any[]>([]);
+  const [invoicesLoading, setInvoicesLoading] = useState(true);
+  const [invoicesFailed, setInvoicesFailed] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyFailed, setHistoryFailed] = useState(false);
 
   // Load each one separately, so one failing doesn't blank out the rest.
   useEffect(() => {
     getUserMe().then((user) => setProfile((prev) => ({ ...prev, ...user }))).catch(() => null);
-    getInvoices().then((data) => Array.isArray(data) && setInvoices(data)).catch(() => null);
-    getPointsHistory().then((data) => Array.isArray(data) && setHistory(data)).catch(() => null);
+    getInvoices().then((data) => Array.isArray(data) && setInvoices(data)).catch(() => setInvoicesFailed(true)).finally(() => setInvoicesLoading(false));
+    getPointsHistory().then((data) => Array.isArray(data) && setHistory(data)).catch(() => setHistoryFailed(true)).finally(() => setHistoryLoading(false));
   }, []);
 
   const points = profile.total_points ?? 0;
   const pending = invoices.filter((i) => !['completed', 'rejected'].includes(i.status || i.submission_status)).length;
   const completed = invoices.filter((i) => (i.status || i.submission_status) === 'completed').length;
+  // Show a dash instead of 0 until we really have the invoices.
+  const showCount = (count: number) => (invoicesLoading || invoicesFailed ? '—' : count);
   const progress = Math.min(100, Math.round((points / 9000) * 100));
 
   return (
@@ -44,7 +50,7 @@ export default function UsersRetailers() {
         <FadeIn delay={120} style={[styles.statsRow, { backgroundColor: BM.deepBlue }]}> 
           <View style={styles.stat}><Feather name="award" size={18} color="#FFFFFF" /><Text style={styles.statValue}>{profile.tier ? `${profile.tier} Tier` : '—'}</Text><Text style={styles.statLabel}>tier earned</Text></View>
           <View style={styles.stat}><Feather name="trending-up" size={18} color="#FFFFFF" /><Text style={styles.statValue}>Top {Math.max(1, 100 - progress)}%</Text><Text style={styles.statLabel}>among retailers</Text></View>
-          <View style={styles.stat}><Feather name="file-text" size={18} color="#FFFFFF" /><Text style={styles.statValue}>{completed}</Text><Text style={styles.statLabel}>invoices approved</Text></View>
+          <View style={styles.stat}><Feather name="file-text" size={18} color="#FFFFFF" /><Text style={styles.statValue}>{showCount(completed)}</Text><Text style={styles.statLabel}>invoices approved</Text></View>
         </FadeIn>
 
         <FadeIn delay={180} style={styles.section}>
@@ -63,11 +69,13 @@ export default function UsersRetailers() {
           <Text style={[styles.sectionTitle, { color: theme.primary }]}>Invoice Status</Text>
           <View style={[styles.infoCard, { backgroundColor: theme.card }]}> 
             <View style={styles.invoiceSummaryRow}>
-              <View style={styles.summaryStat}><Text style={styles.summaryBig}>{invoices.length}</Text><Text style={styles.summaryLabel}>total</Text></View>
-              <View style={styles.summaryStat}><Text style={styles.summaryBig}>{pending}</Text><Text style={styles.summaryLabel}>pending</Text></View>
-              <View style={styles.summaryStat}><Text style={styles.summaryBig}>{completed}</Text><Text style={styles.summaryLabel}>approved</Text></View>
+              <View style={styles.summaryStat}><Text style={styles.summaryBig}>{showCount(invoices.length)}</Text><Text style={styles.summaryLabel}>total</Text></View>
+              <View style={styles.summaryStat}><Text style={styles.summaryBig}>{showCount(pending)}</Text><Text style={styles.summaryLabel}>pending</Text></View>
+              <View style={styles.summaryStat}><Text style={styles.summaryBig}>{showCount(completed)}</Text><Text style={styles.summaryLabel}>approved</Text></View>
             </View>
-            {invoices.length === 0 ? <Text style={[styles.emptyCopy, { color: theme.muted }]}>No invoices yet. Head over to the upload page to submit your first one.</Text> : invoices.slice(0, 5).map((inv, i) => <View key={i} style={styles.invoiceInfoRow}><Text style={[styles.invoiceId, { color: theme.text }]}>{inv.invoice_id}</Text><Text style={styles.infoValue}>{inv.status || inv.submission_status}</Text></View>)}
+            {invoicesLoading ? <Text style={[styles.emptyCopy, { color: theme.muted }]}>Loading your invoices...</Text>
+              : invoicesFailed ? <Text style={[styles.emptyCopy, { color: theme.muted }]}>Couldn&apos;t load your invoices. Check your connection and refresh the page.</Text>
+              : invoices.length === 0 ? <Text style={[styles.emptyCopy, { color: theme.muted }]}>No invoices yet. Head over to the upload page to submit your first one.</Text> : invoices.slice(0, 5).map((inv, i) => <View key={i} style={styles.invoiceInfoRow}><Text style={[styles.invoiceId, { color: theme.text }]}>{inv.invoice_id}</Text><Text style={styles.infoValue}>{inv.status || inv.submission_status}</Text></View>)}
           </View>
         </FadeIn>
 
@@ -81,7 +89,9 @@ export default function UsersRetailers() {
         <FadeIn delay={300} style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.primary }]}>Recent Point Activity</Text>
           <View style={[styles.infoCard, { backgroundColor: theme.card }]}> 
-            {history.length === 0 ? <Text style={[styles.emptyCopy, { color: theme.muted }]}>No point activity yet.</Text> : history.slice(0, 5).map((entry, idx) => <View key={idx} style={styles.invoiceInfoRow}><View style={{ flex: 1 }}><Text style={[styles.invoiceId, { color: theme.text }]}>{entry.description || 'Point activity'}</Text><Text style={[styles.smallDate, { color: theme.muted }]}>{entry.occurred_at || 'Today'}</Text></View><Text style={styles.infoValue}>{entry.points_earned ? `+${entry.points_earned}` : entry.points_redeemed ? `-${entry.points_redeemed}` : '0'}</Text></View>)}
+            {historyLoading ? <Text style={[styles.emptyCopy, { color: theme.muted }]}>Loading your point activity...</Text>
+              : historyFailed ? <Text style={[styles.emptyCopy, { color: theme.muted }]}>Couldn&apos;t load your point activity. Check your connection and refresh the page.</Text>
+              : history.length === 0 ? <Text style={[styles.emptyCopy, { color: theme.muted }]}>No point activity yet.</Text> : history.slice(0, 5).map((entry, idx) => <View key={idx} style={styles.invoiceInfoRow}><View style={{ flex: 1 }}><Text style={[styles.invoiceId, { color: theme.text }]}>{entry.description || 'Point activity'}</Text><Text style={[styles.smallDate, { color: theme.muted }]}>{entry.occurred_at || 'Today'}</Text></View><Text style={styles.infoValue}>{entry.points_earned ? `+${entry.points_earned}` : entry.points_redeemed ? `-${entry.points_redeemed}` : '0'}</Text></View>)}
           </View>
         </FadeIn>
 
