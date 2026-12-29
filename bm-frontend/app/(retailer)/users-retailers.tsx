@@ -8,7 +8,7 @@ import { BackgroundBlobs, BounceButton, FadeIn, FarmHero } from '@/components/Ag
 import { useApp } from '@/components/AppContext';
 import { getUserMe } from '@/services/userApi';
 import { getInvoices } from '@/services/invoiceApi';
-import { getPointsHistory, getPointsSummary } from '@/services/rewardApi';
+import { getPointsHistory } from '@/services/rewardApi';
 
 type Profile = { name: string; region?: string; tier?: string; total_points?: number; pending_invoices?: number; completed_invoices?: number; total_invoices?: number };
 
@@ -18,8 +18,8 @@ export default function UsersRetailers() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [history, setHistory] = useState<any[]>([]);
 
-  const refresh = () => Promise.all([getUserMe(), getInvoices(), getPointsSummary(), getPointsHistory()]).then(([user, invoiceData, summary, historyData]: any[]) => {
-    setProfile((prev) => ({ ...prev, ...user, total_points: summary?.total_points ?? user?.total_points ?? prev.total_points, tier: summary?.tier ?? user?.tier ?? prev.tier }));
+  const refresh = () => Promise.all([getUserMe(), getInvoices(), getPointsHistory()]).then(([user, invoiceData, historyData]: any[]) => {
+    setProfile((prev) => ({ ...prev, ...user }));
     setInvoices(Array.isArray(invoiceData) ? invoiceData : []);
     setHistory(Array.isArray(historyData) ? historyData : []);
   });

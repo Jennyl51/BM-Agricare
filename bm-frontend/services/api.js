@@ -879,22 +879,6 @@ function mockResponse(endpoint, method = 'GET', body = null) {
   // Real backend rewards should use /demo/rewards.
   if (clean === '/rewards') return rewards;
 
-  if (clean === '/points/summary') {
-    const normalizedTier = String(user.tier || '').toLowerCase();
-
-    const nextTierPoints =
-      normalizedTier === 'diamond' || normalizedTier === 'premium'
-        ? 0
-        : Math.max(0, 9000 - Number(user.total_points || 0));
-
-    return {
-      total_points: Number(user.total_points || 0),
-      tier: user.tier || 'Starter',
-      next_tier_points: nextTierPoints,
-      lifetime_points: Number(user.total_points || 0),
-    };
-  }
-
   if (clean === '/points/history') return store.historyByUser[key] || [];
 
   if (clean === '/invoices' && method === 'GET') {

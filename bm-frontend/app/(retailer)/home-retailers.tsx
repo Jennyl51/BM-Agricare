@@ -10,7 +10,6 @@ import { useApp } from '@/components/AppContext';
 import { getInvoices } from '@/services/invoiceApi';
 import { getProductsList } from '@/services/productsApi';
 import { getUserMe } from '@/services/userApi';
-import { getPointsSummary } from '@/services/rewardApi';
 
 type Product = { product_id: string; name: string; category: string; image_url: string; points_factor: number; description?: string };
 type Invoice = { invoice_id: string; invoice_timestamp?: string; date?: string; status?: string; submission_status?: string; points_awarded?: number; points?: number; items?: any[] };
@@ -34,12 +33,11 @@ export default function HomeRetailers() {
   useEffect(() => {
     Promise.all([
       getUserMe().catch(() => null),
-      getPointsSummary().catch(() => null),
       getProductsList().catch(() => []),
       getInvoices().catch(() => []),
-    ]).then(([user, summary, productData, invoiceData]: any[]) => {
+    ]).then(([user, productData, invoiceData]: any[]) => {
       if (user?.name) setName(user.name);
-      setPoints(Number(summary?.total_points ?? user?.total_points ?? 0));
+      setPoints(Number(user?.total_points ?? 0));
       setProducts(Array.isArray(productData) ? productData : []);
       setInvoices(Array.isArray(invoiceData) ? invoiceData : []);
     });

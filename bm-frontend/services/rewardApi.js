@@ -48,10 +48,6 @@ export function getProtectedRewardsList() {
   return apiRequest('/rewards');
 }
 
-export function getPointsSummary() {
-  return apiRequest('/points/summary');
-}
-
 export function getPointsHistory() {
   return apiRequest('/points/history');
 }

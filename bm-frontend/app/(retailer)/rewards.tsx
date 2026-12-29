@@ -6,7 +6,7 @@ import { BM } from '@/constants/theme';
 import { BackgroundBlobs, BounceButton, FadeIn, ProductCard } from '@/components/AgricareUI';
 import FallingSprites, { getRewardFallVariant } from '@/components/FallingSprites';
 import { useApp } from '@/components/AppContext';
-import { getPointsHistory, getPointsSummary, getRewardsList, redeemReward } from '@/services/rewardApi';
+import { getPointsHistory, getRewardsList, redeemReward } from '@/services/rewardApi';
 import { getProductsList } from '@/services/productsApi';
 
 // type Reward = { reward_id: string; name: string; description?: string; points_needed: number; tier_requirement: string; quantity_available?: number | null };
