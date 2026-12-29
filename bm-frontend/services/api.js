@@ -482,13 +482,8 @@ const BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
 
 export const API_BASE_URL = BASE_URL;
 
-// Only these endpoints are forced to use real backend.
-// Everything else can still fallback to mock/local data.
+// These use the real backend even in mock mode (EXPO_PUBLIC_FORCE_LOCAL=true).
 const BACKEND_ONLY_ENDPOINTS = new Set(['/demo/rewards', '/demo/guidelines', '/demo/news']);
-
-// A failed login/signup must never turn into a mock success.
-// Unlike BACKEND_ONLY_ENDPOINTS, these still use mock data when FORCE_LOCAL is on.
-const AUTH_ENDPOINTS = new Set(['/auth/login', '/auth/signup']);
 const FORCE_LOCAL = process.env.EXPO_PUBLIC_FORCE_LOCAL === 'true';
 
 const STORAGE_KEY = 'bm_agricare_local_store_v2';
@@ -968,11 +963,9 @@ function mockResponse(endpoint, method = 'GET', body = null) {
 export async function apiRequest(endpoint, method = 'GET', body = null, options = {}) {
   const clean = endpoint.split('?')[0];
   const isBackendOnly = BACKEND_ONLY_ENDPOINTS.has(clean);
-  const isInvoiceSubmit = clean === '/invoices' && method === 'POST';
-  const mustUseBackend = isBackendOnly || AUTH_ENDPOINTS.has(clean) || isInvoiceSubmit;
 
   const {
-    timeoutMs = mustUseBackend ? 8000 : 1600,
+    timeoutMs = 8000,
     useAuth = true,
   } = options || {};
 
@@ -1028,16 +1021,6 @@ export async function apiRequest(endpoint, method = 'GET', body = null, options 
     if (timer) clearTimeout(timer);
 
     console.error(`[apiRequest] ${method} ${endpoint} failed:`, error);
-
-    // Important: rewards demo must visibly fail if backend is not working,
-    // so we know whether SQL/RDS rendering is actually connected.
-    // Auth must fail too, so a rejected login can't fall through to mock data.
-    if (mustUseBackend) {
-      throw error;
-    }
-
-    const fallback = mockResponse(endpoint, method, body);
-    if (fallback !== null) return fallback;
 
     throw error;
   }
