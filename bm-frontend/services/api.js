@@ -984,7 +984,8 @@ function mockResponse(endpoint, method = 'GET', body = null) {
 export async function apiRequest(endpoint, method = 'GET', body = null, options = {}) {
   const clean = endpoint.split('?')[0];
   const isBackendOnly = BACKEND_ONLY_ENDPOINTS.has(clean);
-  const mustUseBackend = isBackendOnly || AUTH_ENDPOINTS.has(clean);
+  const isInvoiceSubmit = clean === '/invoices' && method === 'POST';
+  const mustUseBackend = isBackendOnly || AUTH_ENDPOINTS.has(clean) || isInvoiceSubmit;
 
   const {
     timeoutMs = mustUseBackend ? 8000 : 1600,
