@@ -697,11 +697,6 @@ function defaultStore() {
       ],
       'tce@demo.com': [],
     },
-    invoiceDraftByUser: {
-      'retailer@demo.com': [],
-      diamond: [],
-      'tce@demo.com': [],
-    },
   };
 }
 
@@ -735,10 +730,6 @@ function readStore() {
       historyByUser: {
         ...defaults.historyByUser,
         ...(parsed.historyByUser || {}),
-      },
-      invoiceDraftByUser: {
-        ...defaults.invoiceDraftByUser,
-        ...(parsed.invoiceDraftByUser || {}),
       },
     };
   } catch {
@@ -906,22 +897,6 @@ function mockResponse(endpoint, method = 'GET', body = null) {
 
   if (clean === '/points/history') return store.historyByUser[key] || [];
 
-  if (clean === '/invoice-draft' && method === 'GET') {
-    return store.invoiceDraftByUser[key] || [];
-  }
-
-  if (clean === '/invoice-draft' && method === 'POST') {
-    store.invoiceDraftByUser[key] = Array.isArray(body?.items) ? body.items : [];
-    writeStore(store);
-    return store.invoiceDraftByUser[key];
-  }
-
-  if (clean === '/invoice-draft' && method === 'DELETE') {
-    store.invoiceDraftByUser[key] = [];
-    writeStore(store);
-    return [];
-  }
-
   if (clean === '/invoices' && method === 'GET') {
     return (store.invoicesByUser[key] || [])
       .map(enrichInvoice)
@@ -943,7 +918,6 @@ function mockResponse(endpoint, method = 'GET', body = null) {
     });
 
     store.invoicesByUser[key] = [invoice, ...(store.invoicesByUser[key] || [])];
-    store.invoiceDraftByUser[key] = [];
 
     store.historyByUser[key] = [
       {
