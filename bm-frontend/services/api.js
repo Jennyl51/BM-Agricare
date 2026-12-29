@@ -482,13 +482,8 @@ const BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
 
 export const API_BASE_URL = BASE_URL;
 
-// Only these endpoints are forced to use real backend.
-// Everything else can still fallback to mock/local data.
+// These use the real backend even in mock mode (EXPO_PUBLIC_FORCE_LOCAL=true).
 const BACKEND_ONLY_ENDPOINTS = new Set(['/demo/rewards', '/demo/guidelines', '/demo/news']);
-
-// A failed login/signup must never turn into a mock success.
-// Unlike BACKEND_ONLY_ENDPOINTS, these still use mock data when FORCE_LOCAL is on.
-const AUTH_ENDPOINTS = new Set(['/auth/login', '/auth/signup']);
 const FORCE_LOCAL = process.env.EXPO_PUBLIC_FORCE_LOCAL === 'true';
 
 const STORAGE_KEY = 'bm_agricare_local_store_v2';
@@ -697,11 +692,6 @@ function defaultStore() {
       ],
       'tce@demo.com': [],
     },
-    invoiceDraftByUser: {
-      'retailer@demo.com': [],
-      diamond: [],
-      'tce@demo.com': [],
-    },
   };
 }
 
@@ -735,10 +725,6 @@ function readStore() {
       historyByUser: {
         ...defaults.historyByUser,
         ...(parsed.historyByUser || {}),
-      },
-      invoiceDraftByUser: {
-        ...defaults.invoiceDraftByUser,
-        ...(parsed.invoiceDraftByUser || {}),
       },
     };
   } catch {
@@ -888,39 +874,7 @@ function mockResponse(endpoint, method = 'GET', body = null) {
   // Real backend rewards should use /demo/rewards.
   if (clean === '/rewards') return rewards;
 
-  if (clean === '/points/summary') {
-    const normalizedTier = String(user.tier || '').toLowerCase();
-
-    const nextTierPoints =
-      normalizedTier === 'diamond' || normalizedTier === 'premium'
-        ? 0
-        : Math.max(0, 9000 - Number(user.total_points || 0));
-
-    return {
-      total_points: Number(user.total_points || 0),
-      tier: user.tier || 'Starter',
-      next_tier_points: nextTierPoints,
-      lifetime_points: Number(user.total_points || 0),
-    };
-  }
-
   if (clean === '/points/history') return store.historyByUser[key] || [];
-
-  if (clean === '/invoice-draft' && method === 'GET') {
-    return store.invoiceDraftByUser[key] || [];
-  }
-
-  if (clean === '/invoice-draft' && method === 'POST') {
-    store.invoiceDraftByUser[key] = Array.isArray(body?.items) ? body.items : [];
-    writeStore(store);
-    return store.invoiceDraftByUser[key];
-  }
-
-  if (clean === '/invoice-draft' && method === 'DELETE') {
-    store.invoiceDraftByUser[key] = [];
-    writeStore(store);
-    return [];
-  }
 
   if (clean === '/invoices' && method === 'GET') {
     return (store.invoicesByUser[key] || [])
@@ -943,7 +897,6 @@ function mockResponse(endpoint, method = 'GET', body = null) {
     });
 
     store.invoicesByUser[key] = [invoice, ...(store.invoicesByUser[key] || [])];
-    store.invoiceDraftByUser[key] = [];
 
     store.historyByUser[key] = [
       {
@@ -1010,10 +963,9 @@ function mockResponse(endpoint, method = 'GET', body = null) {
 export async function apiRequest(endpoint, method = 'GET', body = null, options = {}) {
   const clean = endpoint.split('?')[0];
   const isBackendOnly = BACKEND_ONLY_ENDPOINTS.has(clean);
-  const mustUseBackend = isBackendOnly || AUTH_ENDPOINTS.has(clean);
 
   const {
-    timeoutMs = mustUseBackend ? 8000 : 1600,
+    timeoutMs = 8000,
     useAuth = true,
   } = options || {};
 
@@ -1069,16 +1021,6 @@ export async function apiRequest(endpoint, method = 'GET', body = null, options 
     if (timer) clearTimeout(timer);
 
     console.error(`[apiRequest] ${method} ${endpoint} failed:`, error);
-
-    // Important: rewards demo must visibly fail if backend is not working,
-    // so we know whether SQL/RDS rendering is actually connected.
-    // Auth must fail too, so a rejected login can't fall through to mock data.
-    if (mustUseBackend) {
-      throw error;
-    }
-
-    const fallback = mockResponse(endpoint, method, body);
-    if (fallback !== null) return fallback;
 
     throw error;
   }

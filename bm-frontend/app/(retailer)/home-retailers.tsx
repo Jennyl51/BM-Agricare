@@ -10,7 +10,6 @@ import { useApp } from '@/components/AppContext';
 import { getInvoices } from '@/services/invoiceApi';
 import { getProductsList } from '@/services/productsApi';
 import { getUserMe } from '@/services/userApi';
-import { getPointsSummary } from '@/services/rewardApi';
 
 type Product = { product_id: string; name: string; category: string; image_url: string; points_factor: number; description?: string };
 type Invoice = { invoice_id: string; invoice_timestamp?: string; date?: string; status?: string; submission_status?: string; points_awarded?: number; points?: number; items?: any[] };
@@ -27,27 +26,29 @@ export default function HomeRetailers() {
   const [points, setPoints] = useState(0);
   const [products, setProducts] = useState<Product[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsFailed, setProductsFailed] = useState(false);
+  const [invoicesLoading, setInvoicesLoading] = useState(true);
+  const [invoicesFailed, setInvoicesFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [name, setName] = useState('Retailer');
 
+  // Load each one separately, so one failing doesn't blank out the rest.
   useEffect(() => {
-    Promise.all([
-      getUserMe().catch(() => null),
-      getPointsSummary().catch(() => null),
-      getProductsList().catch(() => []),
-      getInvoices().catch(() => []),
-    ]).then(([user, summary, productData, invoiceData]: any[]) => {
+    getUserMe().then((user) => {
       if (user?.name) setName(user.name);
-      setPoints(Number(summary?.total_points ?? user?.total_points ?? 0));
-      setProducts(Array.isArray(productData) ? productData : []);
-      setInvoices(Array.isArray(invoiceData) ? invoiceData : []);
-    });
+      setPoints(Number(user?.total_points ?? 0));
+    }).catch(() => null);
+    getProductsList().then((data) => Array.isArray(data) && setProducts(data)).catch(() => setProductsFailed(true)).finally(() => setProductsLoading(false));
+    getInvoices().then((data) => Array.isArray(data) && setInvoices(data)).catch(() => setInvoicesFailed(true)).finally(() => setInvoicesLoading(false));
   }, []);
 
   const filteredProducts = useMemo(() => products.filter((p) => p.name.toLowerCase().includes(query.toLowerCase()) || p.category.toLowerCase().includes(query.toLowerCase())), [products, query]);
-  const pendingCount = invoices.filter((i) => (i.status || i.submission_status) !== 'completed').length;
+  const pendingCount = invoices.filter((i) => !['completed', 'rejected'].includes(i.status || i.submission_status || 'pending')).length;
   const completedCount = invoices.filter((i) => (i.status || i.submission_status) === 'completed').length;
+  // Show a dash instead of 0 until we really have the invoices.
+  const showCount = (count: number) => (invoicesLoading || invoicesFailed ? '—' : count);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} edges={['top']}>
@@ -73,9 +74,9 @@ export default function HomeRetailers() {
         </FarmHero>
 
         <FadeIn delay={170} style={[styles.quickStats, { backgroundColor: theme.card }]}> 
-          <View style={styles.quickStat}><Text style={styles.quickNumber}>{invoices.length}</Text><Text style={styles.quickLabel}>total invoices</Text></View>
-          <View style={styles.quickStat}><Text style={styles.quickNumber}>{pendingCount}</Text><Text style={styles.quickLabel}>pending</Text></View>
-          <View style={styles.quickStat}><Text style={styles.quickNumber}>{completedCount}</Text><Text style={styles.quickLabel}>completed</Text></View>
+          <View style={styles.quickStat}><Text style={styles.quickNumber}>{showCount(invoices.length)}</Text><Text style={styles.quickLabel}>total invoices</Text></View>
+          <View style={styles.quickStat}><Text style={styles.quickNumber}>{showCount(pendingCount)}</Text><Text style={styles.quickLabel}>pending</Text></View>
+          <View style={styles.quickStat}><Text style={styles.quickNumber}>{showCount(completedCount)}</Text><Text style={styles.quickLabel}>completed</Text></View>
         </FadeIn>
 
         {products[0] ? (
@@ -91,7 +92,9 @@ export default function HomeRetailers() {
 
         <FadeIn delay={280} style={[styles.activityCard, { backgroundColor: theme.card }]}> 
           <View style={styles.titleRowNoMargin}><Text style={[styles.sectionTitle, { color: theme.primary }]}>RECENT ACTIVITY</Text><Pressable onPress={() => router.push('/InvoiceHistory')}><Text style={styles.viewAll}>All invoices</Text></Pressable></View>
-          {invoices.length === 0 ? (
+          {invoicesLoading ? <EmptyState title="Loading your invoices..." />
+          : invoicesFailed ? <EmptyState title="Couldn't load your invoices" subtitle="Check your connection and refresh the page." />
+          : invoices.length === 0 ? (
             <EmptyState title={t('noInvoices')} subtitle="Submitted invoices will show status, product units, and points here." action={t('submitInvoice')} onPress={() => router.push('/points-transaction')} />
           ) : invoices.slice(0, 4).map((invoice) => (
             <Pressable key={invoice.invoice_id} style={[styles.invoiceRow, { borderColor: theme.border }]} onPress={() => setSelectedInvoice(invoice)}>
@@ -109,7 +112,9 @@ export default function HomeRetailers() {
             <Text style={[styles.blueHeading, { color: theme.primary }]}>Recent Purchases</Text>
             <Pressable onPress={() => router.push('/products-retailer')}><Text style={styles.viewAll}>Search products →</Text></Pressable>
           </View>
-          {invoices.length === 0 ? <EmptyState title={t('noPurchases')} subtitle="Once invoices are submitted, product purchases and points will appear here." /> : (
+          {invoicesLoading ? <EmptyState title="Loading your purchases..." />
+          : invoicesFailed ? <EmptyState title="Couldn't load your purchases" subtitle="Check your connection and refresh the page." />
+          : invoices.length === 0 ? <EmptyState title={t('noPurchases')} subtitle="Once invoices are submitted, product purchases and points will appear here." /> : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalCards}>
               {filteredProducts.slice(0, 5).map((product) => <ProductCard key={product.product_id} product={product} compact onPress={() => router.push('/products-retailer')} />)}
             </ScrollView>
@@ -125,9 +130,13 @@ export default function HomeRetailers() {
             <TextInput value={query} onChangeText={setQuery} placeholder="Search crop nutrition products" placeholderTextColor="#91A189" style={[styles.searchInput, { color: theme.text }]} />
             <Feather name="search" size={18} color={BM.green} />
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalCards}>
-            {filteredProducts.slice(0, 5).map((product) => <ProductCard key={`rec-${product.product_id}`} product={product} compact onPress={() => router.push('/products-retailer')} />)}
-          </ScrollView>
+          {productsLoading ? <EmptyState title="Loading products..." />
+          : productsFailed ? <EmptyState title="Couldn't load products" subtitle="Check your connection and refresh the page." />
+          : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalCards}>
+              {filteredProducts.slice(0, 5).map((product) => <ProductCard key={`rec-${product.product_id}`} product={product} compact onPress={() => router.push('/products-retailer')} />)}
+            </ScrollView>
+          )}
         </FadeIn>
       </ScrollView>
       <Modal visible={!!selectedInvoice} transparent animationType="fade" onRequestClose={() => setSelectedInvoice(null)}>

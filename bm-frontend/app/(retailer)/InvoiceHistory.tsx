@@ -11,8 +11,10 @@ export default function InvoiceHistory() {
   const { theme } = useApp();
   const [query, setQuery] = useState('');
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<any | null>(null);
-  useEffect(() => { getInvoices().then((data) => Array.isArray(data) && setInvoices(data)).catch(() => null); }, []);
+  useEffect(() => { getInvoices().then((data) => Array.isArray(data) && setInvoices(data)).catch(() => setLoadFailed(true)).finally(() => setLoading(false)); }, []);
   const filtered = useMemo(() => invoices.filter((inv) => `${inv.invoice_id} ${(inv.items || []).map((i:any)=>i.name || i.product_id).join(' ')}`.toLowerCase().includes(query.toLowerCase())), [invoices, query]);
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}> 
@@ -20,7 +22,9 @@ export default function InvoiceHistory() {
       <View style={styles.header}><Text style={[styles.title, { color: theme.primary }]}>Invoice History</Text><Text style={[styles.subtitle, { color: theme.muted }]}>Search submitted invoices and tap any row for details.</Text></View>
       <View style={[styles.searchRow, { backgroundColor: theme.card, borderColor: theme.border }]}><MaterialCommunityIcons name="clipboard-text-search-outline" size={24} color={BM.green} /><TextInput style={[styles.input, { color: theme.text }]} value={query} onChangeText={setQuery} placeholder="Search by invoice or product" placeholderTextColor="#91A189" /></View>
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-        {filtered.length === 0 ? <EmptyState title="No invoices found" subtitle="Submit invoices from the upload tab and they will be saved here." /> : filtered.map((inv) => <Pressable key={inv.invoice_id} style={[styles.row, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => setSelected(inv)}><View style={{ flex: 1 }}><Text style={[styles.rowTitle, { color: theme.text }]}>{inv.invoice_id}</Text><Text style={[styles.rowSub, { color: theme.muted }]}>{new Date(inv.invoice_timestamp).toLocaleDateString()} · {(inv.items || []).length} items</Text></View><StatusPill status={inv.status || inv.submission_status || 'pending'} /></Pressable>)}
+        {loading ? <EmptyState title="Loading your invoices..." />
+          : loadFailed ? <EmptyState title="Couldn't load your invoices" subtitle="Check your connection and refresh the page." />
+          : filtered.length === 0 ? <EmptyState title="No invoices found" subtitle="Submit invoices from the upload tab and they will be saved here." /> : filtered.map((inv) => <Pressable key={inv.invoice_id} style={[styles.row, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => setSelected(inv)}><View style={{ flex: 1 }}><Text style={[styles.rowTitle, { color: theme.text }]}>{inv.invoice_id}</Text><Text style={[styles.rowSub, { color: theme.muted }]}>{new Date(inv.invoice_timestamp).toLocaleDateString()} · {(inv.items || []).length} items</Text></View><StatusPill status={inv.status || inv.submission_status || 'pending'} /></Pressable>)}
       </ScrollView>
       <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
         <View style={styles.modalBackdrop}><View style={[styles.modalCard, { backgroundColor: theme.card }]}> 

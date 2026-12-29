@@ -4,16 +4,24 @@ export function getInvoices() {
   return apiRequest('/invoices');
 }
 
-export function getInvoiceDraft() {
-  return apiRequest('/invoice-draft');
+// An unfinished invoice, saved in the browser until it's submitted.
+const DRAFT_KEY = 'bm_agricare_invoice_draft';
+
+// Phones don't have localStorage, so drafts aren't saved there yet.
+const canSaveDraft = () => typeof localStorage !== 'undefined';
+
+export async function getInvoiceDraft() {
+  if (!canSaveDraft()) return [];
+  const saved = localStorage.getItem(DRAFT_KEY);
+  return saved ? JSON.parse(saved) : [];
 }
 
-export function setInvoiceDraft(items = []) {
-  return apiRequest('/invoice-draft', 'POST', { items });
+export async function setInvoiceDraft(items = []) {
+  if (canSaveDraft()) localStorage.setItem(DRAFT_KEY, JSON.stringify(items));
 }
 
-export function clearInvoiceDraft() {
-  return apiRequest('/invoice-draft', 'DELETE');
+export async function clearInvoiceDraft() {
+  if (canSaveDraft()) localStorage.removeItem(DRAFT_KEY);
 }
 
 export async function addDraftItem(item) {

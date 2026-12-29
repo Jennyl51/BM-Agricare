@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import Navbar from '@/components/Navbar';
 import { BM } from '@/constants/theme';
-import { BackgroundBlobs, BounceButton, FadeIn, InsetOverlay, ProductCard } from '@/components/AgricareUI';
+import { BackgroundBlobs, BounceButton, EmptyState, FadeIn, InsetOverlay, ProductCard } from '@/components/AgricareUI';
 import { useApp } from '@/components/AppContext';
 import { getProductsList } from '@/services/productsApi';
 import { getInvoiceDraft, setInvoiceDraft } from '@/services/invoiceApi';
@@ -14,13 +14,15 @@ type Product = { product_id: string; name: string; category: string; image_url: 
 export default function ProductsRetailer() {
   const { theme } = useApp();
   const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [selected, setSelected] = useState<Product | null>(null);
   const [units, setUnits] = useState('1');
   const [notice, setNotice] = useState('');
 
-  useEffect(() => { getProductsList().then((data) => Array.isArray(data) && setProducts(data)).catch(() => null); }, []);
+  useEffect(() => { getProductsList().then((data) => Array.isArray(data) && setProducts(data)).catch(() => setLoadFailed(true)).finally(() => setLoading(false)); }, []);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 1800);
@@ -69,6 +71,9 @@ export default function ProductsRetailer() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categories}>
           {categories.map((c) => <Pressable key={c} onPress={() => setCategory(c)} style={[styles.chip, category === c && styles.chipActive]}><Text style={[styles.chipText, category === c && { color: '#fff' }]}>{c}</Text></Pressable>)}
         </ScrollView>
+        {loading ? <EmptyState title="Loading products..." />
+          : loadFailed ? <EmptyState title="Couldn't load products" subtitle="Check your connection and refresh the page." />
+          : filtered.length === 0 ? <EmptyState title="No products found" subtitle="Try a different category or search." /> : null}
         <View style={styles.grid}>{filtered.map((product, i) => <FadeIn key={product.product_id} delay={i * 40} style={styles.productWrap}><ProductCard product={product} onPress={() => { setSelected(product); setUnits('1'); }} /></FadeIn>)}</View>
       </ScrollView>
 

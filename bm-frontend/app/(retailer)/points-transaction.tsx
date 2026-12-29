@@ -19,17 +19,20 @@ const emptyItem: InvoiceItem = { product_id: '', name: '', quantity: '1', price:
 export default function UploadInvoiceScreen() {
   const { theme, darkMode } = useApp();
   const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsFailed, setProductsFailed] = useState(false);
   const [items, setItems] = useState<InvoiceItem[]>([emptyItem]);
   const [pdfFile, setPdfFile] = useState<{ name?: string; uri?: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [reviewOpen, setReviewOpen] = useState(false);
   const [success, setSuccess] = useState<any>(null);
   const [pickerIndex, setPickerIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    Promise.all([getProductsList(), getInvoiceDraft()])
-      .then(([productData, draftData]) => {
-        if (Array.isArray(productData)) setProducts(productData);
+    getProductsList().then((data) => Array.isArray(data) && setProducts(data)).catch(() => setProductsFailed(true)).finally(() => setProductsLoading(false));
+    getInvoiceDraft()
+      .then((draftData) => {
         if (Array.isArray(draftData) && draftData.length) {
           setItems(draftData.map((item: any) => ({
             product_id: item.product_id,
@@ -89,6 +92,7 @@ export default function UploadInvoiceScreen() {
   const submit = async () => {
     if (!validate()) return;
     setSubmitting(true);
+    setSubmitError('');
     try {
       const response = await submitInvoice({
         items: items.map((item) => ({ ...item, quantity: Number(item.quantity), price: Number(item.price || 0) })),
@@ -99,6 +103,8 @@ export default function UploadInvoiceScreen() {
       await clearInvoiceDraft().catch(() => null);
       setItems([emptyItem]);
       setPdfFile(null);
+    } catch {
+      setSubmitError("We couldn't confirm your invoice was submitted. Check Invoice History before trying again.");
     } finally {
       setSubmitting(false);
     }
@@ -176,6 +182,8 @@ export default function UploadInvoiceScreen() {
         <View style={[styles.overlayCard, { backgroundColor: theme.card }]}> 
           <View style={styles.modalHeader}><Text style={[styles.modalTitle, { color: theme.text }]}>Choose product</Text><Pressable onPress={() => setPickerIndex(null)}><Feather name="x" size={22} color={theme.text} /></Pressable></View>
           <ScrollView style={{ maxHeight: 310 }} showsVerticalScrollIndicator={false}>
+            {productsLoading ? <Text style={[styles.reviewCopy, { color: theme.muted }]}>Loading products...</Text> : null}
+            {productsFailed ? <Text style={[styles.reviewCopy, { color: theme.muted }]}>Couldn&apos;t load products. Check your connection and refresh the page.</Text> : null}
             {products.map((p) => (
               <Pressable key={p.product_id} style={styles.productChoice} onPress={() => pickerIndex !== null && chooseProduct(pickerIndex, p)}>
                 <Text style={[styles.choiceName, { color: theme.text }]}>{p.name}</Text>
@@ -193,6 +201,7 @@ export default function UploadInvoiceScreen() {
           {items.map((item, i) => <View key={i} style={styles.reviewLine}><Text style={[styles.choiceName, { color: theme.text }]}>{item.name}</Text><Text style={styles.choicePts}>{item.quantity} units</Text></View>)}
           <Text style={[styles.reviewCopy, { color: theme.muted, marginTop: 10 }]}>{pdfFile?.name ? `PDF: ${pdfFile.name}` : 'No PDF selected'}</Text>
           <View style={styles.totalPoints}><Text style={styles.totalText}>Approx. {approxPoints.toLocaleString()} points</Text></View>
+          {submitError ? <Text accessibilityRole="alert" style={styles.errorText}>{submitError}</Text> : null}
           <BounceButton style={styles.submitButton} onPress={submit} disabled={submitting}><Text style={styles.submitText}>{submitting ? 'Submitting...' : 'Submit Invoice'}</Text></BounceButton>
         </View>
       </InsetOverlay>
@@ -247,6 +256,7 @@ const styles = StyleSheet.create({
   readyBlock: { marginTop: 20 },
   readyTitle: { fontSize: 26, fontWeight: '900', letterSpacing: 0.6, lineHeight: 31 },
   readyBody: { fontWeight: '700', fontSize: 12.5, lineHeight: 18, marginTop: 8 },
+  errorText: { color: '#EF4444', fontWeight: '700', textAlign: 'center', marginTop: 12 },
   submitButton: { alignSelf: 'center', marginTop: 18, minWidth: 190, height: 56, borderRadius: 18, backgroundColor: BM.deepBlue, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
   submitText: { color: '#fff', fontSize: 17, fontWeight: '900' },
   overlayCard: { width: '100%', borderRadius: 26, padding: 18 },

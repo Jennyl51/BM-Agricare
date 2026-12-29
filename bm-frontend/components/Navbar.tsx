@@ -250,8 +250,8 @@ function RoleTopNav({ isTce }: { isTce: boolean }) {
   const displayName = me?.name || (isTce ? 'TCE User' : 'Retailer User');
   const initials = useMemo(() => displayName.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || 'BM', [displayName]);
   const activeInvoices = Number(me?.pending_invoices ?? (isTce ? 8 : 2));
-  const points = Number(me?.total_points ?? 7809);
-  const tier = me?.tier || (isTce ? 'Staff' : 'Gold');
+  const points = Number(me?.total_points ?? 0);
+  const tier = me?.tier || (isTce ? 'Staff' : '');
 
   return (
     <View style={styles.topNavWrap} pointerEvents="box-none">
