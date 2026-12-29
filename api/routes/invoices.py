@@ -108,6 +108,7 @@ def create_invoice(request: CreateInvoiceRequest, user=Depends(require_retailer)
             "invoice_id": invoice_id,
             "retailer_id": retailer_id,
             "submission_status": "pending",
+            "points_awarded": total_points,
             "invoice_photo_url": request.invoice_photo_url,
             "invoice_timestamp": request.invoice_timestamp,
             "items": [item.model_dump() for item in request.items],

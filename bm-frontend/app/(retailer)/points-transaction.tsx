@@ -14,12 +14,12 @@ import { getProductsList } from '@/services/productsApi';
 type Product = { product_id: string; name: string; price?: number; points_factor: number; category?: string };
 type InvoiceItem = { product_id: string; name: string; quantity: string; price: string; points_factor?: number };
 
-const fallbackItem: InvoiceItem = { product_id: 'esta-kieserite', name: 'ESTA Kieserite', quantity: '1', price: '120', points_factor: 20 };
+const emptyItem: InvoiceItem = { product_id: '', name: '', quantity: '1', price: '0', points_factor: 0 };
 
 export default function UploadInvoiceScreen() {
   const { theme, darkMode } = useApp();
   const [products, setProducts] = useState<Product[]>([]);
-  const [items, setItems] = useState<InvoiceItem[]>([fallbackItem]);
+  const [items, setItems] = useState<InvoiceItem[]>([emptyItem]);
   const [pdfFile, setPdfFile] = useState<{ name?: string; uri?: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -45,7 +45,7 @@ export default function UploadInvoiceScreen() {
 
   const approxPoints = useMemo(() => items.reduce((sum, item) => {
     const product = products.find((p) => p.product_id === item.product_id || p.name.toLowerCase() === item.name.toLowerCase());
-    return sum + Number(item.quantity || 0) * Number(item.points_factor || product?.points_factor || 10);
+    return sum + Number(item.quantity || 0) * Number(item.points_factor || product?.points_factor || 0);
   }, 0), [items, products]);
 
   const syncDraft = (next: InvoiceItem[]) => {
@@ -59,13 +59,12 @@ export default function UploadInvoiceScreen() {
   };
 
   const removeItem = (index: number) => {
-    const next = items.length === 1 ? items : items.filter((_, i) => i !== index);
-    syncDraft(next.length ? next : [fallbackItem]);
+    const next = items.filter((_, i) => i !== index);
+    syncDraft(next.length ? next : [emptyItem]);
   };
 
   const addItem = () => {
-    const p = products[0] || { product_id: 'manual', name: '', price: 0, points_factor: 0 };
-    syncDraft([...items, { product_id: p.product_id, name: p.name, quantity: '1', price: String(p.price || 0), points_factor: p.points_factor || 0 }]);
+    syncDraft([...items, emptyItem]);
   };
 
   const chooseProduct = (index: number, product: Product) => {
@@ -96,9 +95,9 @@ export default function UploadInvoiceScreen() {
         invoice_photo_url: pdfFile?.uri || 'typed-invoice-demo.pdf',
       });
       setReviewOpen(false);
-      setSuccess(response);
+      setSuccess(response?.invoice ?? response);
       await clearInvoiceDraft().catch(() => null);
-      setItems([fallbackItem]);
+      setItems([emptyItem]);
       setPdfFile(null);
     } finally {
       setSubmitting(false);
