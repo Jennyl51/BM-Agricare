@@ -10,24 +10,24 @@ import { getUserMe } from '@/services/userApi';
 import { getInvoices } from '@/services/invoiceApi';
 import { getPointsHistory } from '@/services/rewardApi';
 
-type Profile = { name: string; region?: string; tier?: string; total_points?: number; pending_invoices?: number; completed_invoices?: number; total_invoices?: number };
+type Profile = { name: string; region?: string; tier?: string; total_points?: number };
 
 export default function UsersRetailers() {
   const { theme } = useApp();
-  const [profile, setProfile] = useState<Profile>({ name: 'Tin Bao Tran', region: 'Tin Berry Farm | Mekong Delta', tier: 'Gold', total_points: 0, pending_invoices: 0, completed_invoices: 0, total_invoices: 0 });
+  const [profile, setProfile] = useState<Profile>({ name: 'Retailer' });
   const [invoices, setInvoices] = useState<any[]>([]);
   const [history, setHistory] = useState<any[]>([]);
 
-  const refresh = () => Promise.all([getUserMe(), getInvoices(), getPointsHistory()]).then(([user, invoiceData, historyData]: any[]) => {
-    setProfile((prev) => ({ ...prev, ...user }));
-    setInvoices(Array.isArray(invoiceData) ? invoiceData : []);
-    setHistory(Array.isArray(historyData) ? historyData : []);
-  });
-  useEffect(() => { refresh().catch(() => null); }, []);
+  // Load each one separately, so one failing doesn't blank out the rest.
+  useEffect(() => {
+    getUserMe().then((user) => setProfile((prev) => ({ ...prev, ...user }))).catch(() => null);
+    getInvoices().then((data) => Array.isArray(data) && setInvoices(data)).catch(() => null);
+    getPointsHistory().then((data) => Array.isArray(data) && setHistory(data)).catch(() => null);
+  }, []);
 
   const points = profile.total_points ?? 0;
-  const pending = profile.pending_invoices ?? invoices.filter((i) => (i.status || i.submission_status) !== 'completed').length;
-  const completed = profile.completed_invoices ?? invoices.filter((i) => (i.status || i.submission_status) === 'completed').length;
+  const pending = invoices.filter((i) => !['completed', 'rejected'].includes(i.status || i.submission_status)).length;
+  const completed = invoices.filter((i) => (i.status || i.submission_status) === 'completed').length;
   const progress = Math.min(100, Math.round((points / 9000) * 100));
 
   return (
@@ -42,7 +42,7 @@ export default function UsersRetailers() {
         </FarmHero>
 
         <FadeIn delay={120} style={[styles.statsRow, { backgroundColor: BM.deepBlue }]}> 
-          <View style={styles.stat}><Feather name="award" size={18} color="#FFFFFF" /><Text style={styles.statValue}>{profile.tier} Tier</Text><Text style={styles.statLabel}>tier earned</Text></View>
+          <View style={styles.stat}><Feather name="award" size={18} color="#FFFFFF" /><Text style={styles.statValue}>{profile.tier ? `${profile.tier} Tier` : '—'}</Text><Text style={styles.statLabel}>tier earned</Text></View>
           <View style={styles.stat}><Feather name="trending-up" size={18} color="#FFFFFF" /><Text style={styles.statValue}>Top {Math.max(1, 100 - progress)}%</Text><Text style={styles.statLabel}>among retailers</Text></View>
           <View style={styles.stat}><Feather name="file-text" size={18} color="#FFFFFF" /><Text style={styles.statValue}>{completed}</Text><Text style={styles.statLabel}>invoices approved</Text></View>
         </FadeIn>

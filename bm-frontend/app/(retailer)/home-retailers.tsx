@@ -44,7 +44,7 @@ export default function HomeRetailers() {
   }, []);
 
   const filteredProducts = useMemo(() => products.filter((p) => p.name.toLowerCase().includes(query.toLowerCase()) || p.category.toLowerCase().includes(query.toLowerCase())), [products, query]);
-  const pendingCount = invoices.filter((i) => (i.status || i.submission_status) !== 'completed').length;
+  const pendingCount = invoices.filter((i) => !['completed', 'rejected'].includes(i.status || i.submission_status || 'pending')).length;
   const completedCount = invoices.filter((i) => (i.status || i.submission_status) === 'completed').length;
 
   return (
