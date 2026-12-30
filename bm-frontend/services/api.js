@@ -477,6 +477,8 @@
 //   }
 // }
 
+import { getSession } from './storage';
+
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8000';
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
 
@@ -487,7 +489,6 @@ const BACKEND_ONLY_ENDPOINTS = new Set(['/demo/rewards', '/demo/guidelines', '/d
 const FORCE_LOCAL = process.env.EXPO_PUBLIC_FORCE_LOCAL === 'true';
 
 const STORAGE_KEY = 'bm_agricare_local_store_v2';
-const AUTH_STORAGE_KEY = 'bm_agricare_auth_token_v2';
 
 const mockProducts = [
   {
@@ -787,10 +788,6 @@ function mockResponse(endpoint, method = 'GET', body = null) {
 
     const token = store.activeUser === 'diamond' ? 'diamond-demo-token' : 'local-demo-token';
 
-    if (storageAvailable()) {
-      localStorage.setItem(AUTH_STORAGE_KEY, token);
-    }
-
     return {
       access_token: token,
       id_token: `${token}-id`,
@@ -977,7 +974,8 @@ export async function apiRequest(endpoint, method = 'GET', body = null, options 
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const token = useAuth && storageAvailable() ? localStorage.getItem(AUTH_STORAGE_KEY) : null;
+    const session = useAuth ? await getSession() : null;
+    const token = session?.token;
 
     const headers = {
       'Content-Type': 'application/json',
@@ -1010,10 +1008,6 @@ export async function apiRequest(endpoint, method = 'GET', body = null, options 
         `Request failed with status ${response.status}`;
 
       throw new Error(typeof message === 'string' ? message : JSON.stringify(message));
-    }
-
-    if ((endpoint === '/auth/login' || endpoint === '/auth/signup') && data?.access_token && storageAvailable()) {
-      localStorage.setItem(AUTH_STORAGE_KEY, data.access_token);
     }
 
     return data;

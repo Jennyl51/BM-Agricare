@@ -28,7 +28,7 @@ export default function RetailerLoginPage() {
     try {
       // The backend calls retailers 'base' (see UserType in api/routes/auth.py).
       if (mode === 'signup') await signup({ username, password, name, email: username, phone_number: phone, user_type: 'base' });
-      else await login(username, password);
+      else await login(username, password, 'retailer');
       router.replace('/home-retailers');
     } catch (err: any) {
       setFormError(err?.message || 'Login failed. Please try again.');
