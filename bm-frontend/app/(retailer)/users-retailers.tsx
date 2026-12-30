@@ -6,6 +6,7 @@ import Navbar from '@/components/Navbar';
 import { BM } from '@/constants/theme';
 import { BackgroundBlobs, BounceButton, FadeIn, FarmHero } from '@/components/AgricareUI';
 import { useApp } from '@/components/AppContext';
+import { logout } from '@/services/authApi';
 import { getUserMe } from '@/services/userApi';
 import { getInvoices } from '@/services/invoiceApi';
 import { getPointsHistory } from '@/services/rewardApi';
@@ -35,6 +36,11 @@ export default function UsersRetailers() {
   // Show a dash instead of 0 until we really have the invoices.
   const showCount = (count: number) => (invoicesLoading || invoicesFailed ? '—' : count);
   const progress = Math.min(100, Math.round((points / 9000) * 100));
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace('/login');
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}> 
@@ -95,7 +101,7 @@ export default function UsersRetailers() {
           </View>
         </FadeIn>
 
-        <BounceButton style={styles.logoutButton} onPress={() => router.replace('/login')}><Text style={styles.logoutText}>Log out</Text></BounceButton>
+        <BounceButton style={styles.logoutButton} onPress={handleLogout}><Text style={styles.logoutText}>Log out</Text></BounceButton>
       </ScrollView>
       <Navbar />
     </View>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
 import { BM } from '@/constants/theme';
@@ -77,6 +77,7 @@ export default function LoginScreen() {
   const [form, setForm] = useState<SignupState>(initialSignup);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const { expired } = useLocalSearchParams();
   const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
 
   useEffect(() => {
@@ -370,6 +371,7 @@ export default function LoginScreen() {
         <FadeIn delay={240} y={24} style={[styles.portalCard, { backgroundColor: darkMode ? 'rgba(16,38,23,0.78)' : 'rgba(255,255,255,0.62)' }]}> 
           <Text style={[styles.portalTitle, { color: theme.text }]}>Welcome back</Text>
           <Text style={[styles.portalSub, { color: theme.muted }]}>Choose your portal to continue.</Text>
+          {expired ? <Text accessibilityRole="alert" style={styles.errorText}>Your session expired. Please log in again.</Text> : null}
           <BounceButton style={styles.primaryButton} onPress={() => router.push('/RetailerLoginPage')}>
             <Feather name="shopping-bag" size={19} color="#FFFFFF" />
             <Text style={styles.buttonText}>Log in as RETAILER</Text>

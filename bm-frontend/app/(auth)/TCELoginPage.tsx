@@ -27,7 +27,7 @@ export default function TCELoginPage() {
     setSubmitting(true);
     try {
       if (mode === 'signup') await signup({ username, password, name, email: username, phone_number: phone, user_type: 'tce' });
-      else await login(username, password);
+      else await login(username, password, 'tce');
       router.replace('/tce-dashboard');
     } catch (err: any) {
       setFormError(err?.message || 'Login failed. Please try again.');

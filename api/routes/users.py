@@ -50,8 +50,17 @@ def get_current_user(authorization: Optional[str] = Header(default=None)):
             "user_id": attributes["sub"],
             "user_type": attributes.get("custom:user_type"),
         }
-    except Exception:
+    except (
+        cognito.exceptions.NotAuthorizedException,
+        cognito.exceptions.UserNotFoundException,
+        cognito.exceptions.InvalidParameterException,
+        cognito.exceptions.PasswordResetRequiredException,
+        cognito.exceptions.UserNotConfirmedException,
+    ):
         raise HTTPException(status_code=401, detail="Invalid or expired token - Token không hợp lệ hoặc đã hết hạn")
+    except Exception:
+        # Anything else (like not reaching Cognito) isn't their fault. The app logs people out on a 401, so don't send one.
+        raise HTTPException(status_code=503, detail="Couldn't check your login. Please try again.")
     
 # def get_current_user(authorization: str = Header()):
     

@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar';
 import { BackgroundBlobs, BounceButton, FadeIn, InsetOverlay } from '@/components/AgricareUI';
 import { BM } from '@/constants/theme';
 import { useApp } from '@/components/AppContext';
+import { logout } from '@/services/authApi';
 
 const setupSteps = [
   { key: 'photo', title: 'Profile photo', placeholder: 'Upload required photo' },
@@ -25,6 +26,11 @@ export default function TCEProfile() {
   const [active, setActive] = useState<SetupStep | null>(null);
   const [form, setForm] = useState({ first: 'Tin', last: 'Van', region: 'Lam Dong', phone: '+84 000 000 000', username: 'tin.van@bm-agricare.com' });
   const heroImage = require('@/assets/fields/crops.jpg');
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace('/login');
+  };
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} edges={['top']}>
@@ -68,7 +74,7 @@ export default function TCEProfile() {
           ))}
         </FadeIn>
 
-        <BounceButton style={styles.logoutButton} onPress={() => router.replace('/login')}>
+        <BounceButton style={styles.logoutButton} onPress={handleLogout}>
           <Feather name="log-out" size={17} color="#FFFFFF" />
           <Text style={styles.logoutText}>Log out</Text>
         </BounceButton>
