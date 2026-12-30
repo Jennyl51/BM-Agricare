@@ -1007,7 +1007,9 @@ export async function apiRequest(endpoint, method = 'GET', body = null, options 
         data?.error ||
         `Request failed with status ${response.status}`;
 
-      throw new Error(typeof message === 'string' ? message : JSON.stringify(message));
+      const error = new Error(typeof message === 'string' ? message : JSON.stringify(message));
+      error.status = response.status;
+      throw error;
     }
 
     return data;
