@@ -8,7 +8,11 @@ const isWeb = Platform.OS === 'web';
 
 export async function getSession() {
   const saved = isWeb ? localStorage.getItem(SESSION_KEY) : await SecureStore.getItemAsync(SESSION_KEY);
-  return saved ? JSON.parse(saved) : null;
+  try {
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null; // damaged, so treat it as logged out
+  }
 }
 
 export async function saveSession(session) {

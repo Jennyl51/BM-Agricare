@@ -477,7 +477,8 @@
 //   }
 // }
 
-import { getSession } from './storage';
+import { router } from 'expo-router';
+import { clearSession, getSession } from './storage';
 
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8000';
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
@@ -1001,6 +1002,12 @@ export async function apiRequest(endpoint, method = 'GET', body = null, options 
     }
 
     if (!response.ok) {
+      // They're logged out or their login expired. Skip this if they've logged in again since.
+      if (response.status === 401 && useAuth && (await getSession())?.token === token) {
+        await clearSession();
+        router.replace(token ? '/login?expired=1' : '/login');
+      }
+
       const message =
         data?.detail?.message ||
         data?.detail ||
