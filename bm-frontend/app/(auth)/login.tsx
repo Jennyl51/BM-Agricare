@@ -28,6 +28,15 @@ const COUNTRY_OPTIONS: CountryOption[] = [
   { label: 'Thailand', iso: 'TH', dialCode: '+66', flag: '🇹🇭', example: '81 234 5678' },
 ];
 
+// Keep the values in sync with Region in api/routes/auth.py.
+const REGION_OPTIONS = [
+  { label: 'Mekong', value: 'Mekong' },
+  { label: 'Highland', value: 'Highland' },
+  { label: 'Lam Dong', value: 'LamDong' },
+  { label: 'South East', value: 'South East' },
+  { label: 'North', value: 'North' },
+];
+
 type SignupState = {
   role: Role;
   phoneCountryCode: string;
@@ -121,7 +130,7 @@ export default function LoginScreen() {
     if (step === 4) {
       if (!form.username.trim() || !form.password.trim()) return 'Please enter a username and password.';
       if (form.role === 'retailer' && (!form.storeName.trim() || !form.storeLocation.trim())) return 'Retailers need store name and store location.';
-      if (form.role === 'tce' && !form.region.trim()) return 'TCE users need their assigned region/location.';
+      if (!form.region) return 'Please pick your region.';
       if (!form.terms) return 'Please agree to the Terms & Privacy Policy.';
     }
     if (step === 5 && !form.photoReady) return 'Please add or confirm a profile photo placeholder.';
@@ -166,7 +175,7 @@ export default function LoginScreen() {
         user_type: form.role === 'retailer' ? 'base' : form.role,
         store_name: form.storeName,
         store_location: form.storeLocation,
-        region: form.role === 'tce' ? form.region : form.storeLocation,
+        region: form.region,
         accepts_terms: form.terms,
         receives_updates: form.updates,
         profile_photo_status: form.photoReady ? 'placeholder_confirmed' : 'missing',
@@ -315,14 +324,20 @@ export default function LoginScreen() {
             </>
           ) : (
             <>
-              <Text style={styles.fieldLabel}>Region / Location</Text>
-              <TextInput style={styles.formInput} value={form.region} onChangeText={(v) => patch({ region: v })} placeholder="Assigned region" placeholderTextColor="#8A8A8A" />
               <Text style={styles.fieldLabel}>Employee ID / TCE Code</Text>
               <TextInput style={styles.formInput} value={form.storeName} onChangeText={(v) => patch({ storeName: v })} placeholder="TCE verification code" placeholderTextColor="#8A8A8A" />
             </>
           )}
-          <Pressable style={styles.checkRow} onPress={() => patch({ terms: !form.terms })}><View style={[styles.checkbox, form.terms && styles.checkboxActive]} /> <Text style={styles.checkText}>I agree to the <Text style={styles.underline}>Terms & Privacy Policy</Text></Text></Pressable>
-          <Pressable style={styles.checkRow} onPress={() => patch({ updates: !form.updates })}><View style={[styles.checkbox, form.updates && styles.checkboxActive]} /> <Text style={styles.checkText}>Receive updates about rewards and approvals</Text></Pressable>
+          <Text style={styles.fieldLabel}>Region</Text>
+          <View style={styles.regionRow}>
+            {REGION_OPTIONS.map((region) => (
+              <Pressable key={region.value} accessibilityRole="button" accessibilityState={{ selected: form.region === region.value }} style={[styles.regionOption, form.region === region.value && styles.regionOptionActive]} onPress={() => patch({ region: region.value })}>
+                <Text style={styles.regionText}>{region.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable style={styles.checkRow} onPress={() => patch({ terms: !form.terms })}><View style={[styles.checkbox, form.terms && styles.checkboxActive]} /><Text style={styles.checkText}>I agree to the <Text style={styles.underline}>Terms & Privacy Policy</Text></Text></Pressable>
+          <Pressable style={styles.checkRow} onPress={() => patch({ updates: !form.updates })}><View style={[styles.checkbox, form.updates && styles.checkboxActive]} /><Text style={styles.checkText}>Receive updates about rewards and approvals</Text></Pressable>
           <BounceButton style={styles.blueButton} onPress={next}><Text style={styles.blueButtonText}>Submit info</Text></BounceButton>
         </>
       );
@@ -445,6 +460,10 @@ const styles = StyleSheet.create({
   nameLogo: { width: 220, height: 82, alignSelf: 'center', marginTop: 54 },
   fieldLabel: { fontSize: 12, fontWeight: '900', color: '#0A0908', marginTop: 14, marginBottom: 7 },
   formInput: { height: 54, borderRadius: 13, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#E5E5E5', paddingHorizontal: 16, fontSize: 14, fontWeight: '800', color: '#0A0908', shadowColor: '#000', shadowOpacity: 0.13, shadowOffset: { width: 0, height: 4 }, shadowRadius: 7, elevation: 4 },
+  regionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  regionOption: { borderRadius: 13, borderWidth: 1.5, borderColor: '#E5E5E5', backgroundColor: '#FFFFFF', paddingHorizontal: 14, paddingVertical: 11 },
+  regionOptionActive: { backgroundColor: '#E6F7DC', borderColor: BM.green },
+  regionText: { fontSize: 13, fontWeight: '800', color: '#0A0908' },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 10 },
   checkbox: { width: 11, height: 11, borderWidth: 1.2, borderColor: '#0A0908' },
   checkboxActive: { backgroundColor: BM.green },

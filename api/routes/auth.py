@@ -12,7 +12,7 @@ from api.routes.database import get_engine
 
 # curl -X POST http://127.0.0.1:8000/auth/signup \
 #   -H "Content-Type: application/json" \
-#   -d '{"username": "testuser", "password": "TestPass123!", "name": "Test User", "email": "test@example.com", "phone_number": "+11234567890", "user_type": "base"}'
+#   -d '{"username": "testuser", "password": "TestPass123!", "name": "Test User", "email": "test@example.com", "phone_number": "+11234567890", "user_type": "base", "region": "Highland"}'
 
 # curl -X POST http://127.0.0.1:8000/auth/login \
 #   -H "Content-Type: application/json" \
@@ -37,6 +37,16 @@ class UserType(str, Enum):
     ADMIN = "admin"
 
 
+# TCEs see invoices from retailers in their region, so both must use the same spelling.
+# Keep this in sync with REGION_OPTIONS in bm-frontend/app/(auth)/login.tsx.
+class Region(str, Enum):
+    mekong = "Mekong"
+    highland = "Highland"
+    lam_dong = "LamDong"
+    south_east = "South East"
+    north = "North"
+
+
 class SignupRequest(BaseModel):
     username: str
     password: str
@@ -44,6 +54,7 @@ class SignupRequest(BaseModel):
     email: str
     phone_number: str
     user_type: UserType
+    region: Region
 
 class LoginRequest(BaseModel):
     username: str
@@ -95,23 +106,39 @@ def signup(request: SignupRequest):
         )
 
         with engine.connect() as conn:
-            conn.execute(
-                text("""
-                    INSERT INTO retailers (user_id, username, name, email, phone_number, region, tier, total_points, assigned_tce_id)
-                    VALUES (:user_id, :username, :name, :email, :phone_number, :region, :tier, :total_points, :assigned_tce_id)
-                """),
-                {
-                    "user_id": user_id,
-                    "username": request.username,
-                    "name": request.name,
-                    "email": request.email,
-                    "phone_number": request.phone_number,
-                    "region": None,
-                    "tier": "bronze",
-                    "total_points": 0,
-                    "assigned_tce_id": None,
-                },
-            )
+            if request.user_type == UserType.tce:
+                # The tces table calls the region "area".
+                conn.execute(
+                    text("""
+                        INSERT INTO tces (user_id, name, email, phone_number, position, area)
+                        VALUES (:user_id, :name, :email, :phone_number, 'TCE', :area)
+                    """),
+                    {
+                        "user_id": user_id,
+                        "name": request.name,
+                        "email": request.email,
+                        "phone_number": request.phone_number,
+                        "area": request.region.value,
+                    },
+                )
+            else:
+                conn.execute(
+                    text("""
+                        INSERT INTO retailers (user_id, username, name, email, phone_number, region, tier, total_points, assigned_tce_id)
+                        VALUES (:user_id, :username, :name, :email, :phone_number, :region, :tier, :total_points, :assigned_tce_id)
+                    """),
+                    {
+                        "user_id": user_id,
+                        "username": request.username,
+                        "name": request.name,
+                        "email": request.email,
+                        "phone_number": request.phone_number,
+                        "region": request.region.value,
+                        "tier": "bronze",
+                        "total_points": 0,
+                        "assigned_tce_id": None,
+                    },
+                )
             conn.commit()
         
         return {"message": f"User created: {request.username}"}

@@ -93,11 +93,13 @@ def require_tce(user=Depends(get_current_user)):
 # GET /users/me - get current user's profile
 @router.get("/users/me")
 def get_user_me(user=Depends(get_current_user)):
+    if user["user_type"] == "tce":
+        # The tces table calls the region "area", but the app expects "region".
+        query = "SELECT user_id, name, email, phone_number, area AS region FROM tces WHERE user_id = :user_id"
+    else:
+        query = "SELECT * FROM retailers WHERE user_id = :user_id"
     with engine.connect() as conn:
-        result = conn.execute(
-            text("SELECT * FROM retailers WHERE user_id = :user_id"),
-            {"user_id": user["user_id"]},
-        )
+        result = conn.execute(text(query), {"user_id": user["user_id"]})
         row = result.mappings().first()
         if not row:
             raise HTTPException(status_code=404, detail="User not found in database - Không kiếm được")
